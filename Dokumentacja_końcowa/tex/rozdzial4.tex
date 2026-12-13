@@ -99,13 +99,15 @@ Nieistniejące konto & nowy numer & \texttt{KontoNieIstnieje} \\ \hline
 \begin{tabular}{|c|c|c|c|p{3.4cm}|p{4.2cm}|}
 \hline
 \textbf{Zablok.} & \textbf{Kwota $>$ 0} & \textbf{Środki} & \textbf{W limicie} & \textbf{Oczekiwany wynik} & \textbf{Test} \\ \hline
-tak & -- & -- & -- & \texttt{KontoZablokowane} & \texttt{test\_td\_wyplac\_zablokowane} \\ \hline
-nie & nie & -- & -- & \texttt{ValueError} & \texttt{test\_td\_wyplac\_niedodatnia} \\ \hline
-nie & tak & nie & -- & \texttt{ValueError} & \texttt{test\_td\_wyplac\_brak\_srodkow} \\ \hline
-nie & tak & tak & nie & \texttt{ValueError} & \texttt{test\_td\_wyplac\_poza\_limitem} \\ \hline
-nie & tak & tak & tak & wypłata wykonana & \texttt{test\_td\_wyplac\_wszystkie\_warunki\_ok} \\ \hline
+tak & -- & -- & -- & \texttt{KontoZablokowane} & \texttt{zablokowane} \\ \hline
+nie & nie & -- & -- & \texttt{ValueError} & \texttt{niedodatnia} \\ \hline
+nie & tak & nie & -- & \texttt{ValueError} & \texttt{brak\_srodkow} \\ \hline
+nie & tak & tak & nie & \texttt{ValueError} & \texttt{poza\_limitem} \\ \hline
+nie & tak & tak & tak & wypłata wykonana & \texttt{wszystkie\_warunki\_ok} \\ \hline
 \end{tabular}
 \end{table}
+
+Przeed nazwą każdego testu należy dodać: test\_td\_wyplac\_(nazwa np. niedodatnia).
 
 \subsubsection{Uruchomienie i rozbieżności ze specyfikacją}
 \hspace{0.60cm}Polecenie:
