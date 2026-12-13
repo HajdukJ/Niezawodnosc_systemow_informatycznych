@@ -1,3 +1,65 @@
 \newpage
 \section{Opis testowanego systemu (SUT) i zespołu}
-\hspace{0.60cm}
+\subsection{Zespół}
+\hspace{0.60cm}Wszystkie materiały projektu znajdują się we wspólnym repozytorium Git:
+\url{https://github.com/HajdukJ/Niezawodnosc_systemow_informatycznych}.
+Repozytorium zawiera kod testowanego systemu, skrypty testowe, konfigurację CI, notatki z poszczególnych zajęć oraz źródła niniejszego sprawozdania.
+
+\subsection{Testowany system}
+\hspace{0.60cm}Testowanym systemem jest moduł \texttt{BankSystem}, czyli uproszczona symulacja systemu bankowego napisana w Pythonie. Każdy zespół dostał od prowadzącego własny wariant tego samego systemu. Nasz znajduje się w pliku \texttt{zespol\_C.py}. System pozwala założyć konto, wpłacić i wypłacić pieniądze, wykonać przelew wewnętrzny albo zewnętrzny, naliczyć odsetki, zablokować i odblokować konto oraz pobrać historię operacji i wyciąg miesięczny. Kod zawiera ukryte usterki, a ich wykrywanie było zadaniem projektu. Dokumentacja SUT opisuje tylko interfejs: metody, parametry i wyjątki. Nie rozstrzyga, czy implementacja faktycznie działa tak, jak w opisie.
+
+\subsubsection{Budowa modułu}
+\hspace{0.60cm}Moduł tworzą trzy klasy:
+
+\begin{itemize}
+    \item \texttt{BankSystem} to główna klasa. Przechowuje konta w słowniku \texttt{konta}, w którym kluczem jest numer konta, i udostępnia wszystkie operacje bankowe.
+    \item \texttt{Konto} reprezentuje jedno konto. Ma atrybuty \texttt{numer}, \texttt{wlasciciel}, \texttt{saldo} (typ \texttt{Decimal}), \texttt{historia} (lista trójek: data, typ, kwota) i \texttt{status} (\texttt{aktywne} albo \texttt{zablokowane}). Obiekt powstaje automatycznie przy wywołaniu \texttt{utworz\_konto}.
+    \item \texttt{ZewnetrznyProcesor} symuluje zewnętrzny system rozliczeniowy, przez który idą przelewy poza bank. Jest celowo zawodny.
+\end{itemize}
+
+Saldo i kwoty operacji przechowywane są jako \texttt{Decimal}, a nie \texttt{float}, żeby uniknąć błędów zaokrągleń typowych dla obliczeń na pieniądzach.
+
+\subsubsection{Numer konta}
+\hspace{0.60cm}Numer konta to dziesięć cyfr, z których ostatnia jest cyfrą kontrolną. Numer jest poprawny, gdy
+
+\begin{equation}
+    c_{10} = \left( \sum_{i=1}^{9} c_i \right) \bmod 10 .
+\end{equation}
+
+Dla numeru \texttt{1234567895} suma pierwszych dziewięciu cyfr wynosi 45, a $45 \bmod 10 = 5$, więc numer jest poprawny. Próba założenia konta z numerem niespełniającym tego wzoru powinna kończyć się wyjątkiem \texttt{ValueError}.
+
+\subsubsection{Wyjątki i limity}
+\hspace{0.60cm}System zgłasza trzy własne wyjątki: \texttt{KontoNieIstnieje} (operacja na numerze, którego nie utworzono), \texttt{KontoZablokowane} (wypłata lub przelew z zablokowanego konta) oraz \texttt{ProcesorNiedostepny} (odmowa zewnętrznego procesora płatności). Nieprawidłowe dane wejściowe, jak zły numer, kwota niedodatnia, brak środków czy przekroczony limit, mają kończyć się \texttt{ValueError}. Kwota, która nie jest liczbą, powinna dać \texttt{TypeError}.
+
+Stała \texttt{LIMIT\_DZIENNY\_WYPLAT} wynosi 5000. To maksymalna suma wypłat z jednego konta w ciągu dnia kalendarzowego, liczona łącznie dla wypłat i przelewów wychodzących. Przelew wewnętrzny ma dodatkowo limit systemowy 1\,000\,000.
+
+\subsubsection{Metody klasy BankSystem}
+\hspace{0.60cm}Tabela~\ref{tab:api} zestawia metody wraz z zachowaniem opisanym w dokumentacji SUT.
+
+\newpage
+
+\begin{table}[!htb]
+\centering
+\caption{Metody klasy \texttt{BankSystem} według dokumentacji SUT.}
+\label{tab:api}
+\vskip 9pt
+\small
+\begin{tabular}{|p{5.2cm}|p{8.6cm}|}
+\hline
+\textbf{Metoda} & \textbf{Zachowanie według dokumentacji} \\ \hline
+\texttt{utworz\_konto(numer, wlasciciel, saldo\_poczatkowe=0)} & Tworzy konto i zwraca obiekt \texttt{Konto}. \texttt{ValueError} przy niepoprawnym numerze lub gdy konto już istnieje. \\ \hline
+\texttt{zablokuj\_konto(numer)}, \texttt{odblokuj\_konto(numer)} & Zmieniają status konta. \texttt{KontoNieIstnieje}, gdy konta nie ma. \\ \hline
+\texttt{wplac(numer, kwota)} & Zwiększa saldo i zwraca nowe saldo. \texttt{TypeError} dla kwoty niebędącej liczbą, \texttt{ValueError} dla kwoty $\leq 0$. \\ \hline
+\texttt{wyplac(numer, kwota)} & Zmniejsza saldo i zwraca nowe saldo. Błąd przy koncie zablokowanym, kwocie niedodatniej, braku środków albo przekroczeniu limitu dziennego. \\ \hline
+\texttt{przelew(numer\_z, numer\_do, kwota)} & Przenosi środki między dwoma kontami w systemie i zwraca saldo konta źródłowego. Chroniony blokadą \texttt{threading.Lock}. \\ \hline
+\texttt{nalicz\_odsetki(numer, roczna\_stopa\_procentowa, miesiace)} & Dolicza odsetki kapitalizowane miesięcznie: stopa roczna dzielona przez 12 i przez 100, wynik zaokrąglany do dwóch miejsc (\texttt{ROUND\_HALF\_UP}) po każdym miesiącu. Zwraca saldo. \\ \hline
+\texttt{historia\_w\_okresie(numer, od, do)} & Zwraca wpisy historii z przedziału dat, włącznie z obiema granicami. \\ \hline
+\texttt{wyciag\_miesieczny(numer, rok, miesiac)} & Zwraca słownik z kluczami \texttt{wplaty}, \texttt{wyplaty} i \texttt{saldo\_koncowe}. Do wpłat wliczane są wpłaty, przelewy przychodzące i odsetki, do wypłat wypłaty i przelewy wychodzące. \\ \hline
+\texttt{przelew\_zewnetrzny(numer\_z, numer\_zewn, kwota, procesor=None)} & Wysyła przelew poza system przez \texttt{ZewnetrznyProcesor}. \\ \hline
+\end{tabular}
+\end{table}
+
+Blokadę ma tylko \texttt{przelew}, bo jako jedyna operacja zmienia dwa konta naraz. \texttt{wplac} i \texttt{wyplac} jej nie używają.
+
+\subsubsection{Zewnętrzny procesor płatności}
+\hspace{0.60cm}\texttt{ZewnetrznyProcesor} przyjmuje trzy parametry: \texttt{prawdopodobienstwo\_awarii} (domyślnie 0,3), \texttt{opoznienie\_s} (opóźnienie odpowiedzi w sekundach) i \texttt{generator}, czyli opcjonalny obiekt \texttt{random.Random}. Generator z ustalonym ziarnem pozwala w testach kontrolować, które wywołania się powiodą. Metoda \texttt{wyslij\_przelew} w razie awarii zgłasza \texttt{ProcesorNiedostepny}, a przy powodzeniu zwraca słownik ze statusem \texttt{zaksiegowano} i numerem referencyjnym, np. \texttt{REF000001}. Klasę przewidziano do ćwiczenia mechanizmów odporności, takich jak retry czy circuit breaker.
