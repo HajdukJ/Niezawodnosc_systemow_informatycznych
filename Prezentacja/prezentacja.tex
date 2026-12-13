@@ -166,6 +166,15 @@ Przy $p=0{,}3$: $0{,}3^3 \approx 2{,}7\%$ $\Rightarrow$ skuteczność z $\approx
 Circuit breaker był opcjonalny --- nie robiliśmy.
 \end{frame}
 
+\begin{frame}{Demonstracja retry}
+Na żywo: \texttt{python wywolania\_P8\_test.py}\\
+{\small (z katalogu repozytorium; kontrolowany \texttt{Random}, wynik powtarzalny)}
+\vspace{0.3em}
+\begin{center}
+\includegraphics[width=0.88\textwidth]{p8_image2.png}
+\end{center}
+\end{frame}
+
 \begin{frame}{Wnioski końcowe}
 \textbf{Najważniejsze:} jedna miara kłamie. Pokrycie 61\% przy mutation score 47\%; usterka historii niewidoczna strukturalnie; niska CC nie chroni przed złamaniem kontraktu.
 \vspace{0.6em}

@@ -1,0 +1,180 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,left=1.4cm,right=1.4cm,top=1.3cm,bottom=1.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{multicol}
+\usepackage{tabularx}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,urlcolor=blue,linkcolor=black}
+\usepackage{microtype}
+\setlist{nosep,leftmargin=1.2em}
+\titlespacing*{\section}{0pt}{0.55em}{0.25em}
+\titlespacing*{\subsection}{0pt}{0.4em}{0.15em}
+\titleformat{\section}{\normalsize\bfseries\color{blue!50!black}}{\thesection.}{0.4em}{}
+\titleformat{\subsection}{\small\bfseries}{\thesubsection.}{0.35em}{}
+\pagestyle{plain}
+\newcommand{\py}[1]{\texttt{\small #1}}
+
+\begin{document}
+\begin{center}
+{\large\bfseries Ściąga na zaliczenie --- Zespół C}\\[0.15em]
+{\small Bernardy, Hajduk, Gargula \quad SUT: \py{zespol\_C.py} \quad
+\url{https://github.com/HajdukJ/Niezawodnosc_systemow_informatycznych}}\\[0.1em]
+{\footnotesize Nie czytać na głos. Do każdego slajdu: co powiedzieć, liczby, pułapki i pytania.}
+\end{center}
+\vspace{-0.4em}
+
+\section{Czy prezentacja spełnia P9?}
+\begin{tabularx}{\textwidth}{|p{5.4cm}|c|X|}
+\hline
+\textbf{Wymaganie z Zadanie.pdf} & \textbf{OK?} & \textbf{Gdzie} \\ \hline
+Krótkie SUT i zespół & tak & slajd 2 \\ \hline
+Wyniki każdego bloku, w skrócie & tak & P1, P2, P3$\times$2, P4, CI; P5 na slajdach modelu i retry \\ \hline
+Model wzrostu + interpretacja & tak & Goel--Okumoto: $N$, $b$, ile zostało, czy testować dalej \\ \hline
+Demonstracja wzorca odporności & tak & slajd retry + slajd z zrzutem; na żywo \py{python wywolania\_P8\_test.py} \\ \hline
+Wnioski: najciekawsze odkrycie & tak & ostatni slajd merytoryczny \\ \hline
+Da się skrócić / wydłużyć & tak & krótko: 2, P1, P2, P3 func, GO, demo, wnioski; długo: dodać P4, CI, obciążenie, linie kodu \\ \hline
+\end{tabularx}
+
+\noindent\textbf{Demo na sali.} Katalog repo $\to$ \py{python wywolania\_P8\_test.py}. Skrypt najpierw dopasowuje model (może otworzyć wykres), potem trzy testy retry. Jeśli mało czasu: pokazać zrzut na slajdzie i powiedzieć wynik (b). Nie ruszać SUT.
+
+\vspace{0.2em}
+\noindent\textbf{Skrót $\sim$5 min:} tytuł, SUT, jedna usterka z P1, pokrycie vs mutacje, historia dat, $N\approx48$ i 16 zostało, 10 s demo / zrzut, wniosek o jednej mierze.\\
+\textbf{Wydłużenie:} tablica decyzyjna, 20/20 wątków, radon, czerwony job P2, wzór $\lambda(t)$, dlaczego nie circuit breaker.
+
+\section{Plan mówienia (slajd po slajdzie)}
+\begin{enumerate}
+\item \textbf{SUT.} Wariant C, bank: konta, wpłaty, wypłaty, przelewy, odsetki, historia, wyciąg, zawodny procesor. Ukryte usterki --- tego szukaliśmy cały semestr. Numer 10 cyfr, kontrolna $=$ suma pierwszych 9 $\bmod 10$. Przykład: \py{1234567895}.
+\item \textbf{P1.} Logger dekorator \py{loguj} $\to$ \py{awarie.jsonl}, wyjątek idzie dalej. 27 wywołań, 14 awarii, 12 przyczyn. MTTF $27/14\approx1{,}93$ \emph{wywołania} (nie sekundy). Gęstość $12/0{,}154\approx78$/KLOC. Ryzyko: kwoty i salda.
+\item \textbf{P2.} Białoskrzynka na kodzie. Pokrycie: co wykonane. Mutacje: czy asercje to czują. 61\% cover przy 47\% mutation score. Po 2 testach \py{przelew\_zewnetrzny}: 70\% i 57\%. 79 mutantów, 37$\to$45 zabitych.
+\item \textbf{P3 func.} Czarna skrzynka ze specyfikacji. 31/31. Historia: dokumentacja ``włącznie'', kod \py{od < data < do}. To nie wyszło z pokrycia \py{wplac}/\py{wyplac}/\py{przelew}.
+\item \textbf{P3 niefunk.} 10 wątków, 1000 wpłat, 20 razy: saldo zawsze 1000. 10k wpłat: 3504 vs 5422 op/s. \py{wplac} bez locka --- 20/20 \emph{nie} dowodzi bezpieczeństwa.
+\item \textbf{P4.} Bez uruchamiania. CC śr. $2{,}78$, MI $32{,}17$, jedyna B: \py{wyciag\_miesieczny} CC$=6$. Historia CC$=3$ i i tak psuje kontrakt. \py{pylint} 8,31; prawdziwy hit: f-string \py{\{\{numer\}\}}.
+\item \textbf{CI.} Trzy joby, push/PR. Celowo \py{1201} zamiast 1200 $\to$ czerwony tylko P2. Zielony pipeline bez próby zepsucia nic nie znaczy.
+\item \textbf{GO.} $m(t)=N(1-e^{-bt})$. CSV \emph{wspólny}, nie nasze 12 usterek (za mało punktów). $N\approx48{,}4$, $b\approx0{,}0196$, 32 znalezione, $\approx16$ zostało, tempo $\approx0{,}34$/h, 90\% po $\approx118$~h. Krzywa nie wypłaszczona $\to$ testować dalej.
+\item \textbf{Retry + demo.} Opakowanie, SUT bez zmian. Tylko \py{ProcesorNiedostepny}. $0{,}3^3\approx2{,}7\%$ $\to$ z $\approx70\%$ na $\approx97\%$. CB opcjonalny, nie robiliśmy.
+\item \textbf{Wniosek.} Jedna miara kłamie. Najciekawsze: test \py{od=do=dziś}; limit liczony w helperze, a \py{przelew} go nie sprawdza; retry bez naprawy banku.
+\end{enumerate}
+
+\section{Liczby do pamięci}
+\begin{tabularx}{\textwidth}{|l|X|}
+\hline
+P1 & 27 wywołań, 14 awarii, 12 przyczyn (1 kryt.\ /\ 7 pow.\ /\ 4 drobne); MTTF $1{,}93$; $0{,}154$ KLOC; $78$/KLOC \\ \hline
+P2 & 21$\to$23 testy; instr.\ 65$\to$74\%; gałęzie 48$\to$58\%; Cover 61$\to$70\%; mutanty 79; zabite 37$\to$45; score 47$\to$57\% \\ \hline
+P3 & 31 testów P4; 54 razem z P2; obciążenie śr.\ $2{,}8537$~s / $3504$ op/s vs $1{,}8443$~s / $5422$ op/s; $\times1{,}55$; 20/20 \\ \hline
+P4 & CC $2{,}78$ A; MI $32{,}17$ A (próg trudności MI$<20$); \py{pylint} $8{,}31$; flake8 20 uwag (14$\times$ E501) \\ \hline
+CI & Python 3.12; joby P2 / P4 / P5; zły commit asercja \py{Decimal("1201")} \\ \hline
+GO & 32 usterki, $t_{\max}=52{,}65$~h; $N=48{,}4$; $b=0{,}0196$; zostało $16{,}4$; $\lambda\approx0{,}34$/h; 90\% $\approx118$~h \\ \hline
+Retry & 3 próby; sen $2^{p-1}$ $\Rightarrow$ 1~s, 2~s; (b) ziarno 7, $p=0{,}5$, sukces 3.\ próbą, saldo $900$, $3{,}0$~s \\ \hline
+\end{tabularx}
+
+\section{Usterki SUT (reprodukcja)}
+Wszystko w \py{zespol\_C.py}. SUT \textbf{nie naprawialiśmy} --- mierzyliśmy ten wariant.
+
+\begin{tabularx}{\textwidth}{|p{3.2cm}|X|p{2.4cm}|}
+\hline
+\textbf{Objaw} & \textbf{Przyczyna / jak pokazać} & \textbf{Dotkliwość} \\ \hline
+Ujemne saldo & \py{utworz\_konto(..., -500)} akceptuje; brak walidacji \py{saldo\_poczatkowe} & krytyczna \\ \hline
+Pusty właściciel & \py{utworz\_konto(numer, "")} & poważna \\ \hline
+Limit dzienny & Helper \py{\_suma\_dzisiejszych\_wyplat} liczy \py{przelew\_wychodzacy}, ale \py{przelew} sprawdza tylko $10^6$, nie $5000$. \py{przelew(F, B, 6000)} przechodzi & poważna \\ \hline
+\texttt{KeyError} & \py{konto\_do = self.konta[numer\_do]} zamiast \py{\_pobierz\_konto} & poważna \\ \hline
+Historia pusta dziś--dziś & linia filtra \py{if od < data\_operacji < do:} (ma być $\leq$) & poważna \\ \hline
+Wyciąg: złe saldo & \py{"saldo\_koncowe": konto.saldo} --- bieżące, nie na koniec miesiąca & poważna \\ \hline
+\texttt{\{numer\}} w komunikacie & f-string z \texttt{\{\{numer\}\}} (bez interpolacji), to samo w \py{przelew} & drobna \\ \hline
+\texttt{InvalidOperation} & \py{Decimal(str(kwota))} zanim sprawdzany typ (w \py{wyplac}; \py{wplac} ma \py{isinstance}) & drobna \\ \hline
+Przelew A$\to$A & brak odrzucenia tego samego numeru & drobna \\ \hline
+Ujemne miesiące odsetek & \py{range(-3)} puste, cisza & drobna \\ \hline
+Float $0{,}1+0{,}2$ & brak zaokrąglenia do groszy przy wpłacie & poważna \\ \hline
+$10^{30}+1$ & precyzja Decimal 28 cyfr & poważna \\ \hline
+\end{tabularx}
+
+\noindent Lock: tylko \py{przelew}. \py{wplac}/\py{wyplac} bez locka. Cyfra kontrolna: \py{sum(cyfry[:9]) \% 10}. Limit wypłat: \py{LIMIT\_DZIENNY\_WYPLAT = 5000}.
+
+\section{Wzory (liczyć na tablicy)}
+\textbf{MTTF} (przykład z zajęć): czasy $12,47,53,118$ $\to$ odstępy $12,35,6,65$; MTTF $118/4=29{,}5$~s.\\
+Nasz baseline: MTTF $=27/14\approx1{,}93$ wywołania (profil eksploracyjny, nie produkcja).\\
+\textbf{Gęstość} $=$ unikalne przyczyny / KLOC, nie liczba wpisów w logu.\\
+\textbf{Dostępność 99,9\%:} $0{,}001\times8760=8{,}76$~h/rok. 99\% $\approx3{,}65$ dnia; 99,99\% $\approx52{,}6$ min.\\
+\textbf{GO:} $m(t)=N(1-e^{-bt})$, $\lambda(t)=Nbe^{-bt}$. 90\%: $1-e^{-bt}=0{,}9$ $\Rightarrow$ $t=\ln(10)/b\approx2{,}3026/0{,}0196\approx118$~h.\\
+\textbf{Retry:} przy niezależnych awariach $p^k$; $0{,}3^3=0{,}027$. Czekanie max $1+2=3$~s przy 3 próbach (sen po 1.\ i 2.\ porażce).
+
+\section{Pytania --- teoria (żeby nie zagięło)}
+\begin{multicols}{2}
+\footnotesize
+\textbf{P1.} \emph{Fault vs failure.} Fault $=$ usterka w kodzie. Error $=$ zły stan. Failure $=$ widać na zewnątrz. Łańcuch: fault $\to$ error $\to$ failure. Usterka w martwym kodzie nigdy nie jest awarią.\\
+\emph{Ta sama liczba usterek, inna niezawodność:} profil operacyjny --- jak często ścieżka jest używana.\\
+\emph{Log:} timestamp, funkcja, args, typ, komunikat, (u nas) $t$ od startu. Nie połykać \py{except}.\\
+\emph{Krytyczna vs poważna:} krytyczna psuje dane/system (ujemne saldo); poważna psuje funkcję (zły wyciąg).
+
+\textbf{P2.} Pokrycie instrukcji / gałęzi / warunków. 100\% instrukcji $\neq$ dobre testy (brak asercji, jedna strona \py{if}). Gałęzie u nas niższe niż instrukcje.
+
+\textbf{P3 mutacje.} Zabity $=$ test padł. Przetrwały $=$ wszystkie zielone. Równoważny $=$ zmiana nie zmienia semantyki (logger: \py{+} na \py{-} w numerze wpisu). Mutation score $=$ zabite / wszystkie. Pokrycie $=$ wykonane; mutacje $=$ sprawdzone.
+
+\textbf{P4 func.} Czarna skrzynka $=$ specyfikacja, nie kod. Klasy równoważności $=$ jeden reprezentant na grupę. Brzegi (BVA) łapią off-by-one (\py{>} vs \py{>=}). Tablica decyzyjna: kombinacje warunków; ``--'' $=$ nieistotne.
+
+\textbf{P5 niefunk.} Funkcjonalne: \emph{co} zwraca. Niefunkcjonalne: \emph{jak} (czas, wątki). Race zależy od schedulera $\to$ wiele powtórzeń. Przepustowość $=$ op/s; latencja $=$ czas jednej operacji. Load $=$ typowe obciążenie; stress $=$ aż do granicy. 20/20 $\neq$ dowód braku rasy.
+
+\textbf{P6.} Statyczna $=$ bez uruchamiania. Nie złapie ras i błędów od wartości. CC $\approx$ decyzje$+1$; 1--10 proste. MI$<20$ trudny w utrzymaniu. Metryka $=$ kompas, nie wyrok (nasza historia CC$=3$).
+
+\textbf{P7.} CI $=$ testy po każdym push, żeby błąd był przypisany do commitu. Czerwony pipeline naprawiać od razu. U nas trzy joby, żeby było widać \emph{który} rodzaj padł. Mutacji nie ma w CI (za wolne). Brak \py{--cov-fail-under}.
+
+\textbf{P8.} $N$ $=$ szacunek wszystkich usterek; $b$ $=$ tempo. Mało punktów $\to$ krzywa do szumu; dlatego CSV historyczny, nie nasze 12. Retry vs CB: retry pomaga przy krótkich czkawkach; przy długiej awarii tylko mnoży timeouty --- wtedy CB (otwarty / półotwarty / zamknięty). Backoff, żeby nie DDoSować chorego serwisu. Redundancja $=$ drugi procesor (nie robiliśmy).
+\end{multicols}
+
+\section{Pytania --- ``wasz projekt''}
+\begin{itemize}
+\item \emph{Dlaczego nie naprawiliście bugów?} Żeby baseline, mutacje, CI i model dotyczyły tego samego wariantu.
+\item \emph{Czy 78/KLOC to katastrofa?} To gęstość \emph{znalezionych} przy eksploracji celowo dziwnych danych, nie jakość produkcji.
+\item \emph{Czy 20/20 znaczy, że \py{wplac} jest thread-safe?} Nie. Brak locka w kodzie; GIL może maskować. Trzeba więcej wątków / \py{przelew}.
+\item \emph{Dlaczego \py{przelew} ma locka, a \py{wplac} nie?} Dokumentacja: lock przy zmianie dwóch kont naraz.
+\item \emph{Skąd 16 pozostałych, skoro znaleźliście 12?} 12 to nasz SUT. Model jest na 32 rekordach z CSV ``obcego'' cyklu. Nie mieszać.
+\item \emph{Czy warto wydawać system?} Model: nie, $\approx1/3$ usterek w danych historycznych jeszcze nieznaleziona; tempo wciąż $0{,}34$/h.
+\item \emph{Dlaczego retry nie łapie \py{ValueError}?} Trwały błąd (brak środków) nie przejdzie następnym razem; ponawianie nic nie da.
+\item \emph{Saldo przy retry (c)?} Zostaje 1000: SUT odejmuje \emph{po} sukcesie procesora.
+\item \emph{Equivalent mutants?} 3 w loggerze (nr, czas, \py{ensure\_ascii}).
+\item \emph{Co zaskoczyło?} Historia na brzegu; helper liczy limit, \py{przelew} nie; cover vs mutacje.
+\item \emph{Kto co robił?} Przegląd: Bernardy --- granice historii; Hajduk --- \py{KeyError} i limit; Gargula --- f-stringi i ujemne saldo. \textbf{Każdy musi umieć wszystko} (kryterium P9).
+\item \emph{Pliki:} SUT \py{zespol\_C.py}; P1 \py{wywolania.py}; P2 \py{wywolania\_P2\_test.py}; P3 \py{wywolania\_P4\_test.py}, \py{wywolania\_P5\_test.py}; P5 \py{wywolania\_P8\_test.py}; CI \py{.github/workflows/tests.yml}.
+\end{itemize}
+
+\section{Kto co mówi, gdy mało czasu}
+Nie dzielić wiedzy na osoby. Umowny podział \emph{prowadzenia}: Hajduk --- SUT/P1/P2; Gargula --- P3/P4; Bernardy --- CI/GO/retry/demo. Pytania od prowadzącego: odpowiada ten, kogo wskaże, na \emph{dowolny} blok.
+
+\newpage
+\section{Plan prezentacji 8--12 min --- co mówić na slajdzie}
+Cel: \textbf{ok.\ 10 minut} mówienia. Poniżej czasy w wersji środkowej. Suma bez pytań: $\approx10$~min. Jeśli prowadzący da 8~min: pomijacie obciążenie i CI, demo tylko ze zrzutu. Jeśli 12~min: dokładacie wzór $\lambda(t)$ i odpalacie skrypt na żywo.
+
+\begin{center}
+\small
+\begin{tabular}{|c|p{2.3cm}|c|p{10.2cm}|}
+\hline
+\textbf{Nr} & \textbf{Slajd} & \textbf{Czas} & \textbf{Tekst do powiedzenia (prawie dosłownie)} \\ \hline
+1 & tytuł & 15~s & Dzień dobry, zespół C: Bernardy, Hajduk, Gargula. Prezentujemy semestr na jednym SUT --- wariancie banku w \py{zespol\_C.py}. \\ \hline
+2 & SUT i zespół & 40~s & System pozwala założyć konto, wpłacać, wypłacać, robić przelewy wewnętrzne i zewnętrzne, naliczać odsetki, blokować konto, brać historię i wyciąg. Numer ma 10 cyfr i cyfrę kontrolną. Procesor zewnętrzny jest celowo zawodny. Kod ma ukryte usterki --- ich szukanie było całym projektem. Repo jest na GitHubie. \\ \hline
+3 & P1 baseline & 55~s & Na starcie wsadziliśmy logger: dekorator zapisuje każde wywołanie do \py{awarie.jsonl} i nie połyka wyjątków. 27 wywołań eksploracyjnych, 14 awarii, 12 unikalnych przyczyn. MTTF to około 1,93 wywołania na awarię --- liczone wywołaniami, nie sekundami. Gęstość około 78 usterek na KLOC. Najgroźniejsze: ujemne saldo przy tworzeniu konta, przelew bez limitu dziennego, KeyError zamiast KontoNieIstnieje i historia, która wycina granice dat. \\ \hline
+4 & P2 pokrycie & 60~s & Potem testy białoskrzynkowe na wplac, wyplac i przelew. Pokrycie mówi, co się wykonało: 61 procent łącznie przy 21 testach. Mutation score mówi, czy asercje to czują: tylko 47 procent, 37 z 79 mutantów zabitych. Po dwóch testach przelewu zewnętrznego: 70 i 57 procent. Wniosek, który niosiemy przez resztę semestru: wysokie pokrycie nie znaczy, że testy są dobre. \\ \hline
+5 & P3 funkcjonalne & 65~s & Tu odwróciliśmy perspektywę: dokumentacja, nie kod. 31 testów: klasy równoważności, brzegi, tablica decyzyjna wypłaty. SUT łamie kontrakt w czterech miejscach. Najważniejsze: historia ma być włącznie z granicami, a filtr jest ostry --- zapytanie dziś--dziś jest puste. Tego nie było widać w pokryciu trzech metod z P2. Potwierdziliśmy też ujemne saldo, pustego właściciela i KeyError. \\ \hline
+6 & P3 niefunkc. & 40~s & Współbieżność: 10 wątków, tysiąc wpłat, 20 powtórzeń, saldo zawsze zgadza się. Obciążenie: 10 tysięcy wpłat, ze 3500 operacji na sekundę sekwencyjnie do 5400 przy 10 wątkach. Nie znaleźliśmy nowej usterki funkcjonalnej. Ważne: wplac nie ma locka, więc 20 na 20 to nie dowód, że nie ma rasy. \\ \hline
+7 & P4 statyczna & 40~s & Bez uruchamiania kodu. Średnie CC 2,78, MI 32, jedyna ranga B to wyciąg miesięczny. Pylint 8,31; jedyna prawdziwa usterka z lintera to f-stringi z dosłownym numerem w nawiasach. Historia ma CC tylko 3 i i tak psuje specyfikację. Metryki pokazują gdzie szukać, nic nie udowadniają. \\ \hline
+8 & CI & 35~s & GitHub Actions, trzy joby: P2, funkcjonalne, niefunkcjonalne. Push i pull request. Żeby sprawdzić, że pipeline nie kłamie, celowo wpisaliśmy 1201 zamiast 1200 --- poczerwieniał tylko job P2. Potem przywróciliśmy. Zielony pipeline bez takiej próby nic nie gwarantuje. \\ \hline
+9 & Goel--Okumoto & 70~s & Model: m od t równa się N razy jeden minus e do minus bt. Dopasowaliśmy go do wspólnego CSV, 32 usterki, nie do naszych dwunastu --- za mało punktów. N około 48, b 0,02 na godzinę. Znalezione 32, zostaje około 16, czyli jedna trzecia. Na końcu danych tempo 0,34 usterki na godzinę. Żeby znaleźć 90 procent, trzeba by ze 118 godzin, ponad dwa razy tyle co dotąd. Krzywa jeszcze nie leży przy N, więc warto dalej testować. To nie jest wyrok na nasz plik, tylko na ten zbiór historyczny. \\ \hline
+10 & retry & 50~s & Przelew zewnętrzny w SUT strzela raz i pada przy awarii procesora. Opakowaliśmy to retry z rosnącym odstępem: 1 sekunda, 2 sekundy, maksymalnie 3 próby. Łapiemy tylko ProcesorNiedostepny, bo ValueError i blokada się nie naprawią. SUT nie ruszaliśmy. Przy p 0,3 szansa trzech porażek to 2,7 procent, skuteczność z 70 na 97 procent. Circuit breaker był opcjonalny, nie robiliśmy. \\ \hline
+11 & demo & 70--90~s & \emph{Wersja 10 min:} pokazujemy zrzut. Bez retry od razu wyjątek, saldo 1000. Z retry i ziarnem 7: dwie awarie, sukces w trzeciej, saldo 900. Gdy procesor zawsze martwy: po trzech próbach wyjątek, saldo nadal 1000 --- nie ściągamy kasy przy błędzie. \emph{Wersja 12 min:} odpalamy \py{python wywolania\_P8\_test.py} i wskazujemy te same trzy wyniki na ekranie. \\ \hline
+12 & wnioski & 50~s & Najważniejszy wniosek: jedna miara kłamie. 61 procent pokrycia przy 47 procent mutacji. Usterka historii niewidoczna strukturalnie. Niska złożoność nie chroni kontraktu. Najciekawsze: najprostszy test dziś--dziś; helper liczy limit dzienny, a przelew go nie sprawdza; retry poprawia odczuwalną niezawodność bez usuwania bugów w banku. SUT celowo zostawiliśmy z usterkami, żeby cały semestr dotyczył tego samego wariantu. Dziękujemy, chętnie odpowiemy na pytania. \\ \hline
+13 & pytania & --- & Nie zamykać laptopa. Skrypt retry i sprawozdanie pod ręką. \\ \hline
+\end{tabular}
+\end{center}
+
+\vspace{0.4em}
+\noindent\textbf{Wersja 8 min (pomiń 6 i 8).} 1--5, 7, 9, 10, 11 ze zrzutu, 12. Na P4 jedno zdanie: ``statycznie CC niskie, usterka historii i tak siedzi w metodzie o CC 3''. Demo bez odpalania Pythona.\\
+\textbf{Wersja 12 min.} Zostawcie wszystkie slajdy. Na 9 dopowiedzcie $\lambda(t)=Nbe^{-bt}$. Na 11 odpalcie skrypt. Na 12 wymieńcie ograniczenia: mutacje i model poza CI, współbieżność tylko na wplac.\\
+\textbf{Zegar.} Po slajdzie 5 powinniście być koło 4.\ minuty, po 9 koło 7,5, przed wnioskami koło 9. Jeśli gonicie --- skróćcie 6 i 8, nie ruszajcie 5, 9 i 12 (to jest to, o co pytają).
+
+\end{document}
