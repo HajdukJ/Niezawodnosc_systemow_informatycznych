@@ -1,3 +1,100 @@
 \newpage
 \section{Model wzrostu niezawodności i wzorzec odporności}
-\hspace{0.60cm}
+\sloppy
+\subsection{Cel i zakres}
+\hspace{0.60cm}Na zajęciach nr 8 zrobiliśmy dwie rzeczy. Najpierw dopasowaliśmy model wzrostu niezawodności Goel-Okumoto do danych o usterkach z pliku \texttt{usterki\_historyczne.csv}, żeby oszacować, ile usterek jest w systemie i ile jeszcze nie znaleziono. Potem zabezpieczyliśmy wywołanie zewnętrznego procesora płatności w \texttt{przelew\_zewnetrzny} mechanizmem ponawiania prób (retry) z rosnącym odstępem. Circuit breaker jest w poleceniu opcjonalny, więc go nie implementowaliśmy. Całość jest w skrypcie \texttt{wywolania\_P8\_test.py}.
+
+\subsection{Model wzrostu niezawodności}
+\subsubsection{Dane i metoda}
+\hspace{0.60cm}Plik \texttt{usterki\_historyczne.csv} zawiera 32 usterki z wcześniejszego, dłuższego cyklu testowania podobnego systemu. Według dokumentacji SUT jest to zbiór niepowiązany z żadnym konkretnym wariantem, który służy tylko jako większy zestaw punktów do dopasowania modeli. Dla każdej usterki mamy numer, czas wykrycia w godzinach od początku testów, moduł i dotkliwość. Do modelu użyliśmy tylko czasów. Ostatnia usterka wykryta została po 52,65 h.
+
+Model Goel-Okumoto opisuje oczekiwaną liczbę wykrytych usterek do czasu $t$ wzorem
+
+\begin{equation}
+    m(t) = N\left(1 - e^{-bt}\right),
+\end{equation}
+
+gdzie $N$ to szacowana liczba wszystkich usterek w systemie, a $b$ to tempo ich wykrywania. Gdy $t$ rośnie, $m(t)$ zbliża się do $N$. Czasy wykrycia posortowaliśmy rosnąco i każdemu przypisaliśmy numer kolejnej usterki (1, 2, \ldots, 32), a parametry znalazła funkcja \texttt{scipy.optimize.curve\_fit} z punktem startowym $N=50$, $b=0{,}02$.
+
+\subsubsection{Wynik dopasowania}
+\hspace{0.60cm}Wynik pokazuje tabela~\ref{tab:go} i rysunek~\ref{fig:go}. Niebieskie schodki to rzeczywista skumulowana liczba usterek, czerwona krzywa to model, a szara linia to poziom $N$. Krzywa dobrze przechodzi przez punkty. Tempo wykrywania spada, ale na końcu testów krzywa nadal wyraźnie rośnie i do $N$ jej daleko.
+
+\begin{table}[!htb]
+\centering
+\caption{Parametry dopasowanego modelu Goel-Okumoto.}
+\label{tab:go}
+\vskip 9pt
+\small
+\begin{tabular}{|p{7.2cm}|c|}
+\hline
+\textbf{Wielkość} & \textbf{Wartość} \\ \hline
+$N$ (szacowana liczba wszystkich usterek) & 48,4 \\ \hline
+$b$ (tempo wykrywania) & 0,0196 1/h \\ \hline
+Usterki znalezione dotychczas & 32 \\ \hline
+Szacowana liczba pozostałych ($N - 32$) & 16,4 \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{rysunki/p8_image1.png}
+\caption{Skumulowana liczba usterek i dopasowana krzywa Goel-Okumoto.}
+\label{fig:go}
+\end{figure}
+
+\subsubsection{Interpretacja}
+\begin{itemize}
+    \item \textbf{Ile usterek łącznie:} około 48. Znaleźliśmy 32, czyli około 66\%, więc zostaje ich około 16.
+    \item \textbf{Jak szybko je znajdujemy:} pod koniec testów tempo wynosi $N b e^{-bt} \approx 0{,}34$ usterki na godzinę, czyli jedna nowa mniej więcej co 3 godziny.
+    \item \textbf{Ile jeszcze testować:} żeby znaleźć 90\% wszystkich usterek, potrzeba według modelu łącznie około 118 h, czyli ponad dwa razy tyle co dotąd (52,65 h).
+    \item \textbf{Czy warto dalej testować:} tak. Jedna trzecia usterek czeka na odkrycie, a tempo ich znajdowania jest wciąż wysokie. Warto testować, dopóki wykrywanie nie spadnie wyraźnie poniżej obecnego poziomu. W danych najwięcej usterek jest w module kont (9 z 32), potem w walidacji (6) i płatnościach (5).
+\end{itemize}
+
+\subsection{Wzorzec odporności: retry z rosnącym odstępem}
+\subsubsection{Problem}
+\hspace{0.60cm}Funkcja \texttt{przelew\_zewnetrzny} wywołuje \texttt{ZewnetrznyProcesor} tylko raz. Procesor domyślnie zawodzi w około 30\% wywołań, a wtedy \texttt{ProcesorNiedostepny} trafia prosto do wywołującego. Dokumentacja SUT wprost zaznacza, że metoda sama nie ponawia prób i że zabezpieczenie jest częścią zadania. W praktyce co trzeci przelew zewnętrzny kończyłby się błędem, choć po chwili ten sam przelew często by przeszedł.
+
+\subsubsection{Implementacja}
+\hspace{0.60cm}Napisaliśmy funkcję \texttt{przelew\_z\_ponawianiem} (listing~\ref{lst:retry}), która opakowuje \texttt{przelew\_zewnetrzny} i nie zmienia kodu SUT.
+
+\lstinputlisting[language=Python, firstline=48, lastline=59, caption={Retry z rosnącym odstępem (\texttt{wywolania\_P8\_test.py}).}, label={lst:retry}]{../wywolania_P8_test.py}
+
+Działa to tak: gdy przelew się uda, funkcja od razu zwraca wynik. Gdy procesor zgłosi \texttt{ProcesorNiedostepny} i nie jest to ostatnia próba, funkcja czeka $2^{\text{próba}-1}$ sekund (1 s po pierwszej nieudanej próbie, 2 s po drugiej, 4 s po trzeciej) i próbuje jeszcze raz. Gdy zawiodą wszystkie próby (domyślnie 3), wyjątek idzie dalej do wywołującego. Łapiemy tylko \texttt{ProcesorNiedostepny}, bo to błąd przejściowy. Błędy trwałe, jak \texttt{ValueError} (za mało środków, zła kwota) czy \texttt{KontoZablokowane}, ponawianie by nie naprawiło, więc przechodzą od razu. Rosnący odstęp daje zawodnemu systemowi czas na dojście do siebie i nie zalewa go zapytaniami.
+
+\subsubsection{Test z kontrolowanym procesorem}
+\hspace{0.60cm}Domyślny procesor jest losowy, więc test na nim byłby raz zielony, raz czerwony. Podajemy więc własny \texttt{ZewnetrznyProcesor} z generatorem \texttt{random.Random(ziarno)}, tak jak w przykładzie z dokumentacji SUT. Każdy test zaczyna na nowym banku z kontem \texttt{1234567895} i saldem 1000, a przelewamy 100 na numer zewnętrzny \texttt{0000000000}. W teście (b) ziarno 7 przy prawdopodobieństwie awarii 0,5 daje układ „awaria, awaria, sukces” (sprawdziliśmy to wcześniej). Wyniki zebrano w tabeli~\ref{tab:retry}, a wydruk z uruchomienia skryptu widać na rysunku~\ref{fig:retry}.
+
+\begin{table}[!htb]
+\centering
+\caption{Testy mechanizmu retry z kontrolowanym procesorem.}
+\label{tab:retry}
+\vskip 9pt
+\small
+\begin{tabular}{|c|p{4.6cm}|p{7cm}|}
+\hline
+\textbf{Test} & \textbf{Ustawienia} & \textbf{Wynik} \\ \hline
+(a) & wersja naiwna (bez retry), $p=1{,}0$, \texttt{Random(1)} & \texttt{ProcesorNiedostepny} od razu, 1 wywołanie procesora, saldo 1000 \\ \hline
+(b) & retry, $p=0{,}5$, \texttt{Random(7)}, 3 próby & dwie nieudane próby (czekanie 1 s i 2 s), sukces w 3. próbie, 3 wywołania, saldo 900, czas 3,0 s \\ \hline
+(c) & retry, $p=1{,}0$, \texttt{Random(1)}, 3 próby & po 3 próbach \texttt{ProcesorNiedostepny}, 3 wywołania, saldo bez zmian: 1000 \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{rysunki/p8_image2.png}
+\caption{Wynik uruchomienia \texttt{wywolania\_P8\_test.py}.}
+\label{fig:retry}
+\end{figure}
+
+We wszystkich trzech testach wyszło to, czego oczekiwaliśmy. W (b) retry uratował przelew, który wersja naiwna by odrzuciła. W (c) mechanizm nie próbuje w nieskończoność, tylko po trzech próbach oddaje błąd, a saldo przez cały czas pozostaje poprawne. Wyniki da się odtworzyć poleceniem \texttt{python wywolania\_P8\_test.py}; skrypt zawiera też asercje dla (b) i (c).
+
+\subsection{Ograniczenia}
+\begin{itemize}
+    \item Retry pomaga przy krótkich, przypadkowych awariach. Gdy procesor jest niedostępny dłużej, każdy przelew przechodzi całą serię prób, czeka na darmo i kończy się błędem, a niedziałającemu systemowi dokładamy ruchu. W takiej sytuacji potrzebny byłby circuit breaker (my akurat go nie zrobiliśmy, gdyż był opcjonalny).
+\end{itemize}
+
+\subsection{Wnioski}
+\hspace{0.60cm}Najważniejsza zmiana względem wersji naiwnej jest taka, że chwilowa awaria procesora przestaje być błędem widocznym dla klienta. Przy prawdopodobieństwie awarii 30\% szansa, że zawiodą wszystkie trzy próby, wynosi $0{,}3^3 \approx 2{,}7\%$, więc skuteczność przelewu rośnie z około 70\% do około 97\%. Płacimy za to czasem (przy trzech próbach najwyżej 1 + 2 = 3 s czekania) i większą liczbą wywołań procesora.
+
+Obie części zajęć dotyczą czego innego. Model Goel-Okumoto mówi, ile usterek jeszcze siedzi w systemie (około 16) i czy warto dalej testować. Wzorce odporności nie usuwają usterek, tylko sprawiają, że system lepiej znosi awarie zewnętrznych zależności, na które nie mamy wpływu. A w praktyce jest potrzebne i jedno i drugie.
+\fussy
