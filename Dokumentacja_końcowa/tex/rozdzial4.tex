@@ -1,3 +1,200 @@
 \newpage
 \section{Testy funkcjonalne i niefunkcjonalne}
-\hspace{0.60cm}
+\sloppy
+\subsection{Cel i zakres}
+\hspace{0.60cm}Blok P3 (zajęcia nr 4 i 5) odwraca pytanie z testów strukturalnych. Tam punktem wyjścia był kod \texttt{zespol\_C.py}. Tutaj punktem wyjścia jest dokumentacja SUT: czy zachowanie zgadza się z kontraktem i jak system działa pod obciążeniem oraz przy równoczesnym dostępie do tego samego konta. Testy funkcjonalne są w \texttt{wywolania\_P4\_test.py}, niefunkcjonalne w \texttt{wywolania\_P5\_test.py}. Oba zestawy wchodzą do pipeline'u CI (rozdz.~6).
+
+\subsection{Testy funkcjonalne}
+\subsubsection{Wybrane metody}
+\hspace{0.60cm}Wybraliśmy trzy metody: \texttt{utworz\_konto} (nowa perspektywa względem zajęć nr 1), \texttt{wyplac} (tablica decyzyjna oraz brzegi salda i limitu) oraz \texttt{historia\_w\_okresie} (granice przedziału dat według dokumentacji). \texttt{wplac} i \texttt{przelew} były już pokrywane strukturalnie. \texttt{wyplac} wraca jako przykład logiki wielowarunkowej. Pozostałe dwie metody otwierają obszary wcześniej słabo pokryte testami funkcjonalnymi.
+
+\subsubsection{Klasy równoważności i wartości brzegowe}
+\hspace{0.60cm}Klasy i reprezentantów dobieraliśmy z dokumentacji, nie z gałęzi w kodzie. Tabele~\ref{tab:eq_numer}--\ref{tab:eq_historia} zbierają przypadki, które potem pokryliśmy testami.
+
+\begin{table}[!htb]
+\centering
+\caption{Klasy równoważności parametru \texttt{numer} w \texttt{utworz\_konto}.}
+\label{tab:eq_numer}
+\vskip 9pt
+\small
+\begin{tabular}{|p{5.4cm}|p{3.2cm}|p{4.2cm}|}
+\hline
+\textbf{Klasa} & \textbf{Reprezentant} & \textbf{Oczekiwanie} \\ \hline
+Poprawny numer (10 cyfr, dobra kontrolna) & \texttt{1111111119} & konto utworzone \\ \hline
+Za krótki ($<10$ znaków) & \texttt{123456789} & \texttt{ValueError} \\ \hline
+Za długi ($>10$ znaków) & \texttt{12345678950} & \texttt{ValueError} \\ \hline
+Zawiera litery & \texttt{123456789A} & \texttt{ValueError} \\ \hline
+Zła cyfra kontrolna & \texttt{1234567890} & \texttt{ValueError} \\ \hline
+Duplikat istniejącego numeru & \texttt{1234567895} & \texttt{ValueError} \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\caption{Klasy parametrów \texttt{saldo\_poczatkowe} i \texttt{wlasciciel}.}
+\label{tab:eq_saldo}
+\vskip 9pt
+\small
+\begin{tabular}{|p{4.6cm}|p{3.4cm}|p{5cm}|}
+\hline
+\textbf{Klasa} & \textbf{Reprezentant} & \textbf{Oczekiwanie} \\ \hline
+Saldo $=0$ (brzeg / domyślne) & $0$ & \texttt{Decimal("0")} \\ \hline
+Saldo dodatnie & $250$ & \texttt{Decimal("250")} \\ \hline
+Saldo ujemne & $-500$ & \texttt{ValueError} (oczekiwane merytorycznie) \\ \hline
+Właściciel niepusty & \texttt{"Adam Nowak"} & zapisany napis \\ \hline
+Właściciel pusty & \texttt{""} & odrzucenie (oczekiwane merytorycznie) \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\caption{Wartości brzegowe \texttt{wyplac}: kwota, saldo i limit dzienny.}
+\label{tab:eq_wyplac}
+\vskip 9pt
+\small
+\begin{tabular}{|p{5.6cm}|p{3.4cm}|p{4cm}|}
+\hline
+\textbf{Klasa / brzeg} & \textbf{Reprezentant} & \textbf{Oczekiwanie} \\ \hline
+Kwota $=$ saldo & $1000$ przy saldzie $1000$ & wypłata OK, saldo $0$ \\ \hline
+Kwota $=$ saldo $+1$ & $1001$ & \texttt{ValueError} \\ \hline
+Kwota $=$ limit $5000$ & $5000$ & wypłata OK \\ \hline
+Kwota $=$ limit $+1$ & $5001$ & \texttt{ValueError} (limit) \\ \hline
+Suma dwóch wypłat $>$ limit & $4000+1001$ & \texttt{ValueError} na drugiej \\ \hline
+Limit łącznie z przelewem wychodzącym & przelew $4000$, potem $1001$ & \texttt{ValueError} (limit łącznie) \\ \hline
+Kwota $=0$ & $0$ & \texttt{ValueError} \\ \hline
+Kwota ujemna & $-1$ & \texttt{ValueError} \\ \hline
+Kwota nie-liczba & \texttt{"sto"} & \texttt{TypeError} \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\caption{Klasy przedziału dat w \texttt{historia\_w\_okresie}.}
+\label{tab:eq_historia}
+\vskip 9pt
+\small
+\begin{tabular}{|p{5.4cm}|p{3.4cm}|p{4.2cm}|}
+\hline
+\textbf{Klasa} & \textbf{Reprezentant} & \textbf{Oczekiwanie (dokumentacja)} \\ \hline
+\texttt{od}=\texttt{do}=\texttt{dziś} (granice włącznie) & dziś\ldots dziś & lista z dzisiejszymi wpisami \\ \hline
+Okres z zapasem wokół dziś & wczoraj\ldots jutro & dzisiejsze wpisy obecne \\ \hline
+Okres w przyszłości & jutro\ldots${}+7$ dni & pusta lista \\ \hline
+Nieistniejące konto & nowy numer & \texttt{KontoNieIstnieje} \\ \hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Tablica decyzyjna dla \texttt{wyplac}}
+\hspace{0.60cm}Zachowanie wypłaty zależy od statusu konta, znaku kwoty, wystarczających środków i limitu dziennego. Tablica~\ref{tab:td_wyplac} odpowiada szkicowi z zajęć nr 4. Znak ,,--'' oznacza, że warunek nie ma znaczenia, bo wcześniejszy już przesądza wynik. Każdy wiersz ma osobny test w \texttt{wywolania\_P4\_test.py}.
+
+\begin{table}[!htb]
+\centering
+\caption{Tablica decyzyjna \texttt{wyplac}.}
+\label{tab:td_wyplac}
+\vskip 9pt
+\small
+\begin{tabular}{|c|c|c|c|p{3.4cm}|p{4.2cm}|}
+\hline
+\textbf{Zablok.} & \textbf{Kwota $>$ 0} & \textbf{Środki} & \textbf{W limicie} & \textbf{Oczekiwany wynik} & \textbf{Test} \\ \hline
+tak & -- & -- & -- & \texttt{KontoZablokowane} & \texttt{test\_td\_wyplac\_zablokowane} \\ \hline
+nie & nie & -- & -- & \texttt{ValueError} & \texttt{test\_td\_wyplac\_niedodatnia} \\ \hline
+nie & tak & nie & -- & \texttt{ValueError} & \texttt{test\_td\_wyplac\_brak\_srodkow} \\ \hline
+nie & tak & tak & nie & \texttt{ValueError} & \texttt{test\_td\_wyplac\_poza\_limitem} \\ \hline
+nie & tak & tak & tak & wypłata wykonana & \texttt{test\_td\_wyplac\_wszystkie\_warunki\_ok} \\ \hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Uruchomienie i rozbieżności ze specyfikacją}
+\hspace{0.60cm}Polecenie:
+
+\begin{lstlisting}[language={}]
+python -m pytest wywolania_P4_test.py -q
+\end{lstlisting}
+
+dało 31 testów zebranych i 31 zaliczonych. Razem z testami P2: 54 zaliczone. Testy nie padają, bo asercje opisują faktyczne zachowanie SUT tam, gdzie rozjeżdża się z dokumentacją. Same rozbieżności są w tabeli~\ref{tab:p4_rozbiez}.
+
+\begin{table}[!htb]
+\centering
+\caption{Rozbieżności dokumentacja -- SUT potwierdzone testami P4.}
+\label{tab:p4_rozbiez}
+\vskip 9pt
+\small
+\begin{tabular}{|c|p{3.2cm}|p{4cm}|p{4.4cm}|}
+\hline
+\textbf{\#} & \textbf{Metoda} & \textbf{Dokumentacja} & \textbf{Faktyczne zachowanie} \\ \hline
+1 & \texttt{historia\_w\_okresie} & przedział dat włącznie z obiema granicami & ostry filtr \texttt{od < data < do}; zapytanie dziś--dziś zawsze puste \\ \hline
+2 & \texttt{utworz\_konto} & saldo jako stan konta bankowego & ujemne \texttt{saldo\_poczatkowe} akceptowane \\ \hline
+3 & \texttt{utworz\_konto} & \texttt{wlasciciel} = nazwa właściciela & pusty napis akceptowany \\ \hline
+4 & \texttt{przelew} & \texttt{KontoNieIstnieje}, gdy jedno z kont nie istnieje & brak konta docelowego $\to$ \texttt{KeyError} \\ \hline
+\end{tabular}
+\end{table}
+
+Rozbieżność nr 1 jest przykładem tego, czego nie widać w testach strukturalnych skupionych na \texttt{wplac}/\texttt{wyplac}/\texttt{przelew}: pętla w historii może być wykonana, a kontrakt na brzegu przedziału i tak jest złamany. Test czarnoskrzynkowy z \texttt{od}=\texttt{do}=\texttt{dziś} ujawnia to od razu.
+
+\subsection{Testy niefunkcjonalne}
+\subsubsection{Test współbieżności}
+\hspace{0.60cm}W \texttt{wywolania\_P5\_test.py} dziesięć wątków równocześnie wpłaca na to samo konto. W jednym powtórzeniu jest 1000 wpłat po 1, więc oczekiwane saldo końcowe to 1000. Test powtarzamy 20 razy, bo błąd współbieżności zależy od momentu przełączenia wątków i ocenia się go statystycznie, a nie po jednym przebiegu. Wątki startują od bariery, żeby wpadły w \texttt{wplac} mniej więcej razem.
+
+\begin{table}[!htb]
+\centering
+\caption{Parametry i wynik testu współbieżności \texttt{wplac}.}
+\label{tab:p5_wspol}
+\vskip 9pt
+\small
+\begin{tabular}{|p{6cm}|c|}
+\hline
+\textbf{Parametr} & \textbf{Wartość} \\ \hline
+Liczba wątków & 10 \\ \hline
+Wpłat w jednym powtórzeniu & 1000 (po 1) \\ \hline
+Oczekiwane saldo końcowe & 1000 \\ \hline
+Liczba powtórzeń & 20 \\ \hline
+Przebiegi poprawne & 20/20 \\ \hline
+Przebiegi z odchyleniem salda & 0/20 \\ \hline
+\end{tabular}
+\end{table}
+
+We wszystkich 20 przebiegach saldo końcowe było zgodne z oczekiwanym. Nie było utraty ani podwójnego zaksięgowania wpłat. Test nie wykrył niespójności w tych warunkach. \texttt{wplac} nie używa \texttt{threading.Lock} (blokadę ma tylko \texttt{przelew}), więc brak błędu w 20 przebiegach nie dowodzi bezpieczeństwa wątkowego w ogóle, tylko że przy 10 wątkach i 1000 wpłatach problem się nie ujawnił.
+
+\subsubsection{Test obciążeniowy}
+\hspace{0.60cm}Porównaliśmy 10\,000 wpłat sekwencyjnie (jeden wątek) oraz równolegle w 10 wątkach. Każdy wariant zmierzyliśmy trzykrotnie, bez pomiaru pokrycia, żeby nie zniekształcać czasu. Przepustowość to liczba operacji podzielona przez czas. Wyniki są w tabeli~\ref{tab:p5_load}.
+
+\begin{table}[!htb]
+\centering
+\caption{Czas i przepustowość 10\,000 wpłat (bez \texttt{coverage}).}
+\label{tab:p5_load}
+\vskip 9pt
+\small
+\begin{tabular}{|c|c|c|}
+\hline
+\textbf{Pomiar} & \textbf{Sekwencyjnie} & \textbf{Równolegle, 10 wątków} \\ \hline
+1 & $2{,}8944$~s; $3455$ op/s & $1{,}8583$~s; $5381$ op/s \\ \hline
+2 & $2{,}7664$~s; $3615$ op/s & $1{,}8345$~s; $5451$ op/s \\ \hline
+3 & $2{,}9002$~s; $3448$ op/s & $1{,}8401$~s; $5435$ op/s \\ \hline
+\textbf{Średnia} & $2{,}8537$~s; ok. $3504$ op/s & $1{,}8443$~s; ok. $5422$ op/s \\ \hline
+\end{tabular}
+\end{table}
+
+Wariant równoległy był średnio około $1{,}55$ raza szybszy ($2{,}8537$~s wobec $1{,}8443$~s), a przepustowość wyższa o około 55\%. Rozrzut w obrębie każdego wariantu był niewielki. Wyniki dotyczą użytego środowiska, a mierzony czas obejmuje też koszt loggera.
+
+Wynik uruchomienia z pomiarem pokrycia pokazuje rysunek~\ref{fig:p5_cov}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{rysunki/p5_coverage.png}
+\caption{Wynik \texttt{pytest} dla \texttt{wywolania\_P5\_test.py}: 2 testy zaliczone, pokrycie \texttt{zespol\_C.py} 37\%.}
+\label{fig:p5_cov}
+\end{figure}
+
+Polecenia:
+
+\begin{lstlisting}[language={}]
+python -m pytest wywolania_P5_test.py -v
+python -m pytest wywolania_P5_test.py --cov=zespol_C --cov-branch --cov-report=term-missing
+\end{lstlisting}
+
+Oba testy P5 zakończyły się powodzeniem. Przy włączonym pokryciu cały plik \texttt{zespol\_C.py} wyszedł na 37\%; to nie jest główna metryka tych zajęć.
+
+\subsection{Wnioski}
+\hspace{0.60cm}Podejście czarnoskrzynkowe wymusiło pokrycie klas i brzegów ze specyfikacji, a nie tylko ścieżek widać w kodzie. Tablica decyzyjna uporządkowała kombinacje warunków \texttt{wyplac}. Najważniejsze odkrycie względem P2/P3: \texttt{historia\_w\_okresie} łamie deklarację ,,granice włącznie''. Potwierdziliśmy też usterki z P1 (ujemne saldo, pusty właściciel, \texttt{KeyError}) już w formie asercji.
+
+Testy niefunkcjonalne nie ujawniły nowej niezgodności funkcjonalnej. Uzupełniają P4 o zachowanie pod obciążeniem i przy równoczesnych operacjach. Dla sprawdzonych warunków saldo przy współbieżnych wpłatach było zawsze poprawne, a wykonanie równoległe dało ok. $5422$ op/s wobec ok. $3504$ op/s sekwencyjnie. Nie mierzyliśmy czasu odpowiedzi pojedynczej operacji ani nie robiliśmy testu wytrzymałościowego. Testu współbieżności nie przenosiliśmy na \texttt{przelew}.
+\fussy

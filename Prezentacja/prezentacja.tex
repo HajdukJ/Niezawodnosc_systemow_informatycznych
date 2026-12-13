@@ -1,0 +1,191 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+\title{Niezawodność systemów informatycznych\\Sprawozdanie końcowe --- Zespół C}
+\subtitle{Akademia Nauk Stosowanych w Nowym Sączu}
+\author{Michał Bernardy \and Jakub Hajduk \and Adrian Gargula}
+\institute{Wydział Nauk Inżynieryjnych \and mgr inż. Daniel Drozd}
+\date{2026}
+
+\graphicspath{{../Dokumentacja_końcowa/rysunki/}}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+\begin{frame}{SUT i zespół}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Zespół C}
+\begin{itemize}
+  \item Michał Bernardy
+  \item Jakub Hajduk
+  \item Adrian Gargula
+\end{itemize}
+Repozytorium:\\
+{\tiny\url{https://github.com/HajdukJ/Niezawodnosc_systemow_informatycznych}}
+\end{column}
+\begin{column}{0.50\textwidth}
+\textbf{SUT:} \texttt{BankSystem} w \texttt{zespol\_C.py}
+\begin{itemize}
+  \item konta, wpłaty, wypłaty, przelewy
+  \item odsetki, historia, wyciąg
+  \item zawodny procesor zewnętrzny
+  \item ukryte usterki --- przedmiot semestru
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{P1 --- baseline}
+\begin{itemize}
+  \item Logger: dekorator \texttt{loguj} $\to$ \texttt{awarie.jsonl} (każde wywołanie, wyjątek ponawiany)
+  \item 27 wywołań eksploracyjnych, 14 awarii, \textbf{12 unikalnych przyczyn}
+  \item MTTF $\approx 1{,}93$ wywołania na awarię
+  \item Gęstość $\approx 78$ usterek/KLOC (12 / $0{,}154$)
+\end{itemize}
+\vspace{0.4em}
+\textbf{Najpoważniejsze:} ujemne saldo przy tworzeniu konta; przelew bez limitu dziennego; \texttt{KeyError} zamiast \texttt{KontoNieIstnieje}; historia z wyłącznymi granicami dat.
+\end{frame}
+
+\begin{frame}{P2 --- pokrycie i mutacje}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+21, potem 23 testy: \texttt{wplac}, \texttt{wyplac}, \texttt{przelew} + 2 na \texttt{przelew\_zewnetrzny}.
+\vspace{0.6em}
+\begin{tabular}{lcc}
+\toprule
+ & 21 testów & 23 testy \\
+\midrule
+Instrukcje & 65\% & 74\% \\
+Gałęzie & 48\% & 58\% \\
+Cover & 61\% & 70\% \\
+Mutation score & 47\% & 57\% \\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{itemize}
+  \item 79 mutantów (\texttt{pytest-gremlins})
+  \item 37$\to$45 zabitych
+  \item pokrycie $\neq$ jakość asercji
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{P3 --- testy funkcjonalne}
+31 testów w \texttt{wywolania\_P4\_test.py} (klasy, brzegi, tablica decyzyjna \texttt{wyplac}).
+\vspace{0.5em}
+\begin{tabular}{lll}
+\toprule
+Metoda & Dokumentacja & SUT \\
+\midrule
+\texttt{historia\_w\_okresie} & granice włącznie & \texttt{od < data < do} \\
+\texttt{utworz\_konto} & saldo $\geq 0$ & akceptuje $-500$ \\
+\texttt{utworz\_konto} & nazwa właściciela & akceptuje \texttt{""} \\
+\texttt{przelew} & \texttt{KontoNieIstnieje} & \texttt{KeyError} \\
+\bottomrule
+\end{tabular}
+\vspace{0.8em}
+
+Test \texttt{od}=\texttt{do}=\texttt{dziś} znalazł usterkę, której nie było widać w pokryciu P2.
+\end{frame}
+
+\begin{frame}{P3 --- obciążenie i współbieżność}
+\textbf{Współbieżność} (\texttt{wplac}): 10 wątków, 1000 wpłat, 20 powtórzeń $\to$ \textbf{20/20} poprawne saldo.
+\vspace{0.6em}
+
+\textbf{Obciążenie:} 10\,000 wpłat, 3 pomiary bez coverage
+\begin{itemize}
+  \item sekwencyjnie: $2{,}85$~s, ok. \textbf{3504 op/s}
+  \item 10 wątków: $1{,}84$~s, ok. \textbf{5422 op/s} ($\times 1{,}55$)
+\end{itemize}
+\vspace{0.4em}
+Brak nowej usterki funkcjonalnej. \texttt{wplac} nie ma locka --- 20 przebiegów tego nie obala.
+\end{frame}
+
+\begin{frame}{P4 --- analiza statyczna}
+\begin{itemize}
+  \item \texttt{radon}: średnie CC $2{,}78$ (A), MI $32{,}17$ (A)
+  \item jedyna ranga B: \texttt{wyciag\_miesieczny} (CC $=6$)
+  \item \texttt{pylint} $8{,}31/10$; zasadne: f-stringi \texttt{\{\{numer\}\}}
+\end{itemize}
+\vspace{0.5em}
+\textbf{Wniosek:} wysokie CC wskazało \texttt{wyplac}/\texttt{przelew}, ale usterka historii ma CC $=3$. Narzędzia nie zastępują testów ani przeglądu.
+\end{frame}
+
+\begin{frame}{P5 --- CI}
+Trzy joby GitHub Actions: testy P2, funkcjonalne P4, niefunkcjonalne P5.
+\begin{itemize}
+  \item push / pull request, Python 3.12, \texttt{pytest} + pokrycie gałęzi
+  \item commit konfiguracji: pipeline zielony
+  \item celowo zła asercja w \texttt{test\_wplac\_poprawna}: czerwony tylko job P2
+\end{itemize}
+Pipeline, który zawsze jest zielony, nic nie gwarantuje --- trzeba było go zepsuć.
+\end{frame}
+
+\begin{frame}{Model Goel--Okumoto}
+\[
+m(t) = N\bigl(1-e^{-bt}\bigr)
+\]
+Dane: \texttt{usterki\_historyczne.csv}, 32 usterki, ostatnia po $52{,}65$~h.
+\vspace{0.4em}
+\begin{itemize}
+  \item $N \approx 48{,}4$, $b \approx 0{,}0196$ 1/h
+  \item znalezione 32 $\approx 66\%$; zostaje $\approx 16$
+  \item tempo na końcu $\approx 0{,}34$ usterki/h
+  \item 90\% wszystkich: ok. 118~h (ponad $2\times$ dotychczas)
+\end{itemize}
+Warto dalej testować --- krzywa jeszcze nie wypłaszczyła się do $N$.
+\end{frame}
+
+\begin{frame}{Wzorzec odporności: retry}
+\texttt{przelew\_z\_ponawianiem} opakowuje SUT (SUT bez zmian). Do 3 prób, odstęp $1$~s, $2$~s. Łapany tylko \texttt{ProcesorNiedostepny}.
+\vspace{0.4em}
+\begin{itemize}
+  \item (a) bez retry, $p=1$: wyjątek od razu, saldo 1000
+  \item (b) retry, ziarno 7: sukces w 3. próbie, saldo 900, $3{,}0$~s
+  \item (c) retry, $p=1$: wyjątek po 3 próbach, saldo 1000
+\end{itemize}
+Przy $p=0{,}3$: $0{,}3^3 \approx 2{,}7\%$ $\Rightarrow$ skuteczność z $\approx 70\%$ do $\approx 97\%$.\\
+Circuit breaker był opcjonalny --- nie robiliśmy.
+\end{frame}
+
+\begin{frame}{Wnioski końcowe}
+\textbf{Najważniejsze:} jedna miara kłamie. Pokrycie 61\% przy mutation score 47\%; usterka historii niewidoczna strukturalnie; niska CC nie chroni przed złamaniem kontraktu.
+\vspace{0.6em}
+
+\textbf{Najciekawsze:}
+\begin{itemize}
+  \item najprostszy test czarnoskrzynkowy znalazł błąd na granicy dat
+  \item \texttt{przelew} nie sprawdza limitu, choć helper go liczy
+  \item retry poprawia odczuwalną niezawodność bez usuwania usterek w banku
+\end{itemize}
+\vspace{0.4em}
+{\small Ograniczenia: SUT nienaprawiany; mutacje i model poza CI; współbieżność tylko na \texttt{wplac}.}
+\end{frame}
+
+\begin{frame}{}
+\begin{center}
+\vspace{2cm}
+{\LARGE Dziękujemy}\\[1.2em]
+{\large Pytania}
+\end{center}
+\end{frame}
+
+\end{document}

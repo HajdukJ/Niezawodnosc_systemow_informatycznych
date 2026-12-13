@@ -1,3 +1,26 @@
 \newpage
 \section{Podsumowanie i wnioski końcowe}
-\hspace{0.60cm}
+\sloppy
+\subsection{Co zrobiliśmy}
+\hspace{0.60cm}Przez cały semestr testowaliśmy ten sam wariant SUT, \texttt{zespol\_C.py}, i dokładaliśmy kolejne techniki do tego samego zestawu usterek. Sprawozdanie zbiera bloki P1--P5 w jednej narracji: baseline, testy strukturalne, testy funkcjonalne i niefunkcjonalne, analizę statyczną, automatyzację CI, model wzrostu niezawodności i wzorzec odporności. Kod, testy i pipeline są w repozytorium \url{https://github.com/HajdukJ/Niezawodnosc_systemow_informatycznych}.
+
+\subsection{Wyniki bloków w skrócie}
+\begin{itemize}
+    \item \textbf{P1.} Logger w dekoratorze \texttt{loguj}, 27 wywołań eksploracyjnych, 14 awarii (12 unikalnych przyczyn), MTTF $\approx 1{,}93$ wywołania na awarię, gęstość $\approx 78$ usterek/KLOC.
+    \item \textbf{P2.} 21, potem 23 testy jednostkowe \texttt{wplac}/\texttt{wyplac}/\texttt{przelew} (i dwa dla \texttt{przelew\_zewnetrzny}). Pokrycie łączne 61\%, potem 70\%. Mutation score 47\%, potem 57\% (45 z 79 mutantów zabitych).
+    \item \textbf{P3.} 31 testów funkcjonalnych: klasy równoważności, brzegi, tablica decyzyjna \texttt{wyplac}. Rozbieżności: granice historii, ujemne saldo, pusty właściciel, \texttt{KeyError} w przelewie. Obciążenie: ok. $3504$ op/s sekwencyjnie i ok. $5422$ op/s przy 10 wątkach. Współbieżność \texttt{wplac}: 20/20 przebiegów z poprawnym saldem.
+    \item \textbf{P4.} Średnie CC $2{,}78$, MI $32{,}17$, \texttt{pylint} $8{,}31/10$. Jedyna ranga B: \texttt{wyciag\_miesieczny}. Zasadne uwagi narzędzi to głównie f-stringi bez interpolacji. Przegląd kodu potwierdził usterki już znane z testów, w tym w metodzie o CC $=3$.
+    \item \textbf{P5.} Pipeline GitHub Actions z trzema jobami (P2, funkcjonalne P4, niefunkcjonalne P5). Celowo zepsuta asercja poczerwieniła tylko job P2. Model Goel--Okumoto: $N \approx 48{,}4$, $b \approx 0{,}0196$, ok. 16 usterek jeszcze nieznalezionych. Retry z rosnącym odstępem podnosi skuteczność przelewu zewnętrznego z ok. 70\% do ok. 97\% przy $p=0{,}3$.
+\end{itemize}
+
+\subsection{Najważniejszy wniosek}
+\hspace{0.60cm}Jedna technika nie wystarcza, a liczby z pojedynczego pomiaru łatwo przecenić. Pokrycie 61\% wyglądało przyzwoicie, dopóki testy mutacyjne nie pokazały, że ponad połowa drobnych zmian w kodzie przechodzi niezauważona. Testy strukturalne nie złapały złamania kontraktu w \texttt{historia\_w\_okresie}, bo patrzyły na wykonanie pętli, a nie na to, czy granice dat są włącznie, jak chce dokumentacja. Analiza statyczna dobrze wskazała skomplikowane metody, ale usterka w filtrze dat ma CC $=3$. Testy niefunkcjonalne nie dodały nowej usterki funkcjonalnej, za to pokazały, że brak blokady w \texttt{wplac} nie ujawnił się w 20 przebiegach. Model Goel--Okumoto mówi, że znalezione 12 przyczyn z P1 i kolejne potwierdzenia to nie koniec: w historycznym zbiorze zostaje około jednej trzeciej usterek.
+
+Dlatego za najważniejszy wniosek z semestru uważamy to, że niezawodność SUT trzeba składać z kilku niezależnych źródeł: kontraktu ze specyfikacji, wykonania i asercji w kodzie, zachowania pod obciążeniem, metryk bez uruchamiania oraz modelu na danych o usterkach. Same testy, które zawsze przechodzą, nie wystarczą. Pipeline, który zawsze jest zielony, też nie. Dopiero zestawienie tych wyników, na tym samym wariancie i na tych samych usterkach, pokazuje, gdzie system faktycznie kłamie.
+
+\subsection{Co nas najbardziej zaskoczyło}
+\hspace{0.60cm}Najciekawsze było to, jak bardzo rozjeżdżają się dwie miary jakości testów: pokrycie i mutation score, oraz to, że najprostszy test czarnoskrzynkowy (\texttt{od}=\texttt{do}=\texttt{dziś}) znalazł usterkę, której nie było widać w pokryciu trzech najgorętszych metod. Zaskoczyło nas też, że \texttt{przelew} nie sprawdza limitu dziennego, choć helper \texttt{\_suma\_dzisiejszych\_wyplat} ten typ operacji liczy, oraz że retry przy zawodnym procesorze zmienia odczuwalną niezawodność bez usuwania jakiejkolwiek usterki w logice banku.
+
+\subsection{Ograniczenia}
+\hspace{0.60cm}Nie naprawialiśmy SUT: usterki zostawiliśmy jako przedmiot pomiaru. Testów mutacyjnych i modelu Goel--Okumoto nie wpięliśmy do CI. Testu współbieżności nie zrobiliśmy na \texttt{przelew}. Circuit breaker był opcjonalny i go nie implementowaliśmy. Baseline MTTF liczy wywołania eksploracyjne, więc nie jest porównywalny wprost z godzinami z pliku \texttt{usterki\_historyczne.csv}.
+\fussy

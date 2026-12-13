@@ -1,3 +1,65 @@
 \newpage
 \section{Pomiary bazowe: MTTF, gęstość defektów i rejestrowanie awarii}
-\hspace{0.60cm}
+\sloppy
+\subsection{Cel i zakres}
+\hspace{0.60cm}Na zajęciach nr 1 uruchomiliśmy wariant SUT zespołu C (\texttt{zespol\_C.py}), dopisaliśmy logger awarii i zrobiliśmy serię wywołań eksploracyjnych z różnymi danymi. Celem nie było jeszcze systematyczne pokrycie kodu ani specyfikacji, tylko zebranie punktu odniesienia: ile awarii widać przy pierwszym, niesystematycznym użytkowaniu, jak szybko się pojawiają i jak gęsto siedzą w kodzie. Te liczby porównujemy później z wynikami testów strukturalnych, funkcjonalnych i modelu wzrostu niezawodności.
+
+\subsection{Logger awarii}
+\hspace{0.60cm}Logger jest wbudowany w \texttt{zespol\_C.py}. Dekorator \texttt{loguj} owija metody klasy \texttt{BankSystem}: \texttt{utworz\_konto}, \texttt{zablokuj\_konto}, \texttt{odblokuj\_konto}, \texttt{wplac}, \texttt{wyplac}, \texttt{przelew}, \texttt{nalicz\_odsetki}, \texttt{historia\_w\_okresie}, \texttt{wyciag\_miesieczny} i \texttt{przelew\_zewnetrzny}. Każde wywołanie, udane albo zakończone wyjątkiem, trafia do listy \texttt{LOGI} i do pliku \texttt{awarie.jsonl} (JSON Lines). Przy starcie modułu plik jest czyszczony. Funkcja \texttt{wypisz\_logi} drukuje numer wpisu, czas od startu, status, nazwę metody i wynik albo typ wyjątku.
+
+Wpis zawiera: numer kolejny, znacznik czasu, czas od startu w sekundach, nazwę funkcji, argumenty (bez \texttt{self}), status \texttt{OK} albo \texttt{WYJATEK}, a przy wyjątku typ i komunikat. Dzięki temu awarię da się odtworzyć z logu. Dekorator ponownie zgłasza wyjątek, nie połyka go. Logujemy też wywołania poprawne, bo do MTTF potrzebujemy odstępów między awariami, a nie samej listy błędów.
+
+\subsection{Wywołania eksploracyjne}
+\hspace{0.60cm}Skrypt \texttt{wywolania.py} zakłada pięć kont testowych i wykonuje serię wywołań z danymi poprawnymi oraz nietypowymi: za krótki numer, duplikat, numer niebędący napisem, pusty właściciel, ujemne i tekstowe saldo, ujemna i tekstowa kwota, suma $0{,}1+0{,}2$, bardzo duża kwota, wypłata dokładnie na limicie i tuż poza nim, konto zablokowane, nieistniejące konto docelowe, przelew na to samo konto, przelew powyżej limitu dziennego, ujemna liczba miesięcy odsetek, historia z \texttt{od}=\texttt{do}=\texttt{dziś} oraz wyciąg z 2020 roku. Wywołania pomocnicze \texttt{zablokuj\_konto} i \texttt{odblokuj\_konto} służyły tylko do ustawienia stanu.
+
+Policzyliśmy 27 wywołań eksploracyjnych. W logu jest 31 wpisów; czterech wywołań pomocniczych nie wliczamy do baseline.
+
+\subsection{Znalezione awarie}
+\hspace{0.60cm}W tej serii zaobserwowaliśmy 14 awarii, które sprowadzają się do 12 unikalnych przyczyn. Klasyfikację dotkliwości trzymaliśmy przez cały semestr: krytyczna niszczy dane albo dopuszcza niespójny stan konta, poważna psuje funkcję przy działającym systemie, drobna dotyczy komunikatu albo rzadkiej ścieżki. Zestawienie jest w tabeli~\ref{tab:p1_awarie}.
+
+\begin{table}[!htb]
+\centering
+\caption{Awarie z wywołań eksploracyjnych (zajęcia nr 1).}
+\label{tab:p1_awarie}
+\vskip 9pt
+\small
+\begin{tabular}{|c|p{3.1cm}|p{2.2cm}|p{1.8cm}|p{4.8cm}|}
+\hline
+\textbf{\#} & \textbf{Funkcja} & \textbf{Typ} & \textbf{Dotkliwość} & \textbf{Opis} \\ \hline
+1 & \texttt{utworz\_konto} & brak wyjątku & krytyczna & Ujemne saldo początkowe ($-500$) jest akceptowane. \\ \hline
+2 & \texttt{wplac} & zły wynik & poważna & Kwota $10^{30}+1$: utrata precyzji \texttt{Decimal} (28 cyfr). \\ \hline
+3 & \texttt{wplac} & zły wynik & poważna & Kwota \texttt{float} $0{,}1+0{,}2$ nie jest zaokrąglana do groszy. \\ \hline
+4 & \texttt{przelew} & brak wyjątku & poważna & Przelew 6000 przechodzi mimo dziennego limitu 5000. \\ \hline
+5 & \texttt{przelew} & zły wyjątek & poważna & Nieistniejące konto docelowe daje \texttt{KeyError} zamiast \texttt{KontoNieIstnieje}. \\ \hline
+6 & \texttt{historia\_w\_okresie} & zły wynik & poważna & Granice okresu wyłączne (\texttt{<} zamiast \texttt{<=}): zapytanie dziś--dziś jest puste. \\ \hline
+7 & \texttt{wyciag\_miesieczny} & zły wynik & poważna & \texttt{saldo\_koncowe} to saldo bieżące, nie saldo na koniec miesiąca. \\ \hline
+8 & \texttt{utworz\_konto} & brak wyjątku & poważna & Pusty właściciel jest akceptowany. \\ \hline
+9 & \texttt{utworz\_konto}, \texttt{przelew} & zły wynik & drobna & W komunikatach dosłownie \texttt{\{numer\}} / \texttt{\{numer\_z\}}. \\ \hline
+10 & \texttt{utworz\_konto}, \texttt{wyplac} & zły wyjątek & drobna & Tekst zamiast kwoty/salda: \texttt{InvalidOperation} zamiast \texttt{TypeError}/\texttt{ValueError}. \\ \hline
+11 & \texttt{przelew} & brak wyjątku & drobna & Przelew na to samo konto jest wykonywany. \\ \hline
+12 & \texttt{nalicz\_odsetki} & brak wyjątku & drobna & Ujemna liczba miesięcy jest po cichu ignorowana. \\ \hline
+\end{tabular}
+\end{table}
+
+Część z tych rozbieżności wraca później jako asercje w testach funkcjonalnych (rozdz.~4) i jako obserwacje z przeglądu kodu (rozdz.~5). Baseline nie naprawiał kodu: zapisywaliśmy zachowanie takiego SUT, jaki dostaliśmy.
+
+\subsection{Wstępne MTTF i gęstość defektów}
+\hspace{0.60cm}MTTF policzyliśmy tak, jak w przykładzie z zajęć, tylko jednostką jest wywołanie, a nie sekunda zegarowa. Przy 14 awariach w 27 wywołaniach odstępy (w liczbie wywołań) wynoszą: 7, 2, 1, 1, 3, 1, 3, 2, 1, 1, 1, 2, 1, 1. Średnia:
+
+\begin{equation}
+    \mathrm{MTTF} = \frac{27}{14} \approx 1{,}93
+\end{equation}
+
+wywołania na awarię. To bardzo niska wartość: przy takim zestawie danych niemal co drugie wywołanie kończyło się odstępstwem od oczekiwanego zachowania. Nie jest to jeszcze profil produkcyjny. Eksploracja celowo szukała przypadków nietypowych, więc intensywność awarii jest zawyżona względem codziennego użycia. Jako punkt odniesienia na początek semestru się jednak nadaje: wiemy, od jakiego poziomu startujemy.
+
+Gęstość defektów liczymy od unikalnych przyczyn, nie od liczby wpisów w logu. Przy 12 usterkach i objętości SUT $0{,}154$~KLOC:
+
+\begin{equation}
+    \text{gęstość} = \frac{12}{0{,}154} \approx 78\ \text{usterek/KLOC}.
+\end{equation}
+
+Podział według dotkliwości: 1 usterka krytyczna, 7 poważnych, 4 drobne. Krytyczna (ujemne saldo początkowe) psuje niezmiennik konta już w chwili utworzenia. Poważne skupiają się na kwotach, limitach, wyjątkach i raportach salda. Drobne dotyczą komunikatów, typu wyjątku i ścieżek rzadkich.
+
+\subsection{Wnioski}
+\hspace{0.60cm}Najbardziej ryzykowne są operacje na kwotach i saldach: zakładanie konta, wpłata i przelew. Brak walidacji danych i niespójne limity prowadzą do błędnych sald, a to ścieżki używane najczęściej. Logger zapisuje każde wywołanie i nie ukrywa wyjątków, więc dalsze bloki mogły korzystać z tego samego mechanizmu i z tej samej listy usterek. Baseline nie mówi, ile usterek jest w kodzie łącznie (to robi model Goel--Okumoto w rozdz.~7), tylko ile ich widać przy pierwszym, eksploracyjnym użyciu.
+\fussy
