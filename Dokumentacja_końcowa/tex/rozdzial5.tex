@@ -1,3 +1,140 @@
 \newpage
-\section{Analiza statyczna i przegląd kodu}
-\hspace{0.60cm}
+\section{Analiza statyczna i przegląd kodu}\label{sec:statyczna}
+\sloppy
+\subsection{Cel i zakres}
+\hspace{0.60cm}Na zajęciach nr 6 przyjrzeliśmy się kodowi \texttt{zespol\_C.py} bez jego uruchamiania. Policzyliśmy metryki złożoności (\texttt{radon}), sprawdziliśmy uwagi narzędzi do analizy stylu (\texttt{pylint}, \texttt{flake8}). Potem porównaliśmy wyniki z tym, co wcześniej znaleźliśmy testami. Analiza statyczna nie wie, jakie dane faktycznie trafią do programu, więc nie wykryje usterek zależnych od wartości ani od czasu. Uzupełnia testy z poprzednich rozdziałów, ale ich nie zastępuje. Użyte polecenia (w katalogu głównym repozytorium):
+
+\begin{lstlisting}[language={}]
+pip install radon pylint flake8
+radon cc zespol_C.py -s -a
+radon mi zespol_C.py -s
+pylint zespol_C.py
+flake8 zespol_C.py
+\end{lstlisting}
+
+\subsection{Złożoność cyklomatyczna i indeks utrzymywalności}
+\hspace{0.60cm}\texttt{radon} przeanalizował 27 bloków (klasy, funkcje, metody). Średnia złożoność cyklomatyczna wynosi 2,78 (ranga A), a indeks utrzymywalności (MI) całego pliku 32,17 (ranga A). To powyżej zwyczajowego progu 20 dla kodu trudnego w utrzymaniu, więc plik jako całość jest utrzymywalny, choć MI nie jest wysoki. Pełny wynik pokazuje rysunek~\ref{fig:radon}, a najważniejsze pozycje tabela~\ref{tab:cc}.
+
+\newpage
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{rysunki/radon.jpg}
+\caption{Wynik \texttt{radon cc -s -a} i \texttt{radon mi -s}.}
+\label{fig:radon}
+\end{figure}
+
+\begin{table}[!htb]
+\centering
+\caption{Złożoność cyklomatyczna wybranych metod (\texttt{radon cc}).}
+\label{tab:cc}
+\vskip 9pt
+\small
+\begin{tabular}{|p{4.6cm}|c|c|p{5.2cm}|}
+\hline
+\textbf{Element} & \textbf{CC} & \textbf{Ranga} & \textbf{Co podnosi złożoność} \\ \hline
+\texttt{wyciag\_miesieczny} & 6 & B & pętla i warunki na typ operacji (wpłaty i wypłaty) \\ \hline
+\texttt{\_numer\_poprawny} & 5 & A & sprawdzenia typu, długości i cyfr oraz suma kontrolna \\ \hline
+\texttt{wyplac} & 5 & A & status konta, znak kwoty, saldo, limit dzienny \\ \hline
+\texttt{przelew} & 5 & A & status, znak kwoty, saldo, limit systemowy, blokada \\ \hline
+\texttt{przelew\_zewnetrzny} & 5 & A & status, kwota, saldo i wywołanie procesora \\ \hline
+\texttt{wypisz\_logi} & 5 & A & gałęzie statusu OK i WYJATEK w pętli \\ \hline
+\texttt{wplac} & 3 & A & typ kwoty, znak kwoty, ścieżka poprawna \\ \hline
+\texttt{historia\_w\_okresie} & 3 & A & pętla i filtr dat \\ \hline
+\texttt{nalicz\_odsetki} & 2 & A & pętla kapitalizacji \\ \hline
+\end{tabular}
+\end{table}
+
+\newpage
+
+Najwyższą złożoność ma \texttt{wyciag\_miesieczny} (CC = 6, ranga B), jedyna metoda poza rangą A. Podnosi ją nie głębokie zagnieżdżenie, tylko kilka równorzędnych przypadków typu operacji w jednej pętli. Metody \texttt{wyplac} i \texttt{przelew} (CC = 5) to te same, które w blokach P2 i P3 wymagały najwięcej testów i najwięcej wierszy tablicy decyzyjnej.
+
+\subsection{Uwagi \texttt{pylint} i \texttt{flake8}}
+\hspace{0.60cm}\texttt{pylint} ocenił plik na 8,31/10 i zgłosił 34 uwagi (rys.~\ref{fig:pylint}), a \texttt{flake8} 20 uwag, z czego 14 to \texttt{E501} (zbyt długa linia) (rys.~\ref{fig:flake8}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{rysunki/pylint.jpg}
+\caption{Wynik \texttt{pylint zespol\_C.py}: ocena 8,31/10.}
+\label{fig:pylint}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5\textwidth]{rysunki/flake8.jpg}
+\caption{Wynik \texttt{flake8 zespol\_C.py}: 20 uwag.}
+\label{fig:flake8}
+\end{figure}
+
+Każdą grupę ocenliśmy osobno (tab.~\ref{tab:lint}).
+
+\begin{table}[!htb]
+\centering
+\caption{Ocena uwag \texttt{pylint} i \texttt{flake8}.}
+\label{tab:lint}
+\vskip 9pt
+\small
+\begin{tabular}{|p{4.3cm}|p{2.4cm}|p{5.4cm}|}
+\hline
+\textbf{Uwaga} & \textbf{Ocena} & \textbf{Uzasadnienie} \\ \hline
+f-string bez zmiennych (\texttt{W1309}, \texttt{F541}), w \texttt{utworz\_konto} i \texttt{przelew} & zasadna & to ta sama usterka co w P1: w komunikacie jest dosłownie \texttt{\{numer\}}; do naprawy \\ \hline
+\texttt{open()} bez \texttt{with} (\texttt{R1732}) & zasadna & jedna linia, łatwa poprawka \\ \hline
+brak docstringów (16 uwag) & zasadna, mało ważna & opis metod jest w dokumentacji SUT \\ \hline
+długie linie (\texttt{E501}, \texttt{C0301}) & niski priorytet & dotyczy czytelności, nie działania \\ \hline
+import nie na górze (\texttt{E402}, \texttt{C0413}) & fałszywy alarm & sekcja loggera jest celowo zgrupowana \\ \hline
+nieużywane argumenty w \texttt{wyslij\_przelew} (\texttt{W0613}) & fałszywy alarm & sygnatura wynika z API w dokumentacji \\ \hline
+nazwa modułu \texttt{zespol\_C} (\texttt{C0103}), \texttt{global} w \texttt{\_demo} (\texttt{W0601}) & fałszywy alarm & nazwę narzuca konwencja zajęć, a \texttt{\_demo} to tylko skrypt pokazowy \\ \hline
+\end{tabular}
+\end{table}
+
+Prawdziwą usterkę wskazują tylko dwa f-stringi. Reszta to styl albo fałszywe alarmy, więc sama liczba ostrzeżeń niewiele mówi o jakości kodu.
+
+\subsection{Zestawienie z wcześniejszymi testami}
+\hspace{0.60cm}Porównaliśmy metody o najwyższej złożoności z wynikami wcześniejszych testów (tab.~\ref{tab:zestawienie}).
+
+\begin{table}[!htb]
+\centering
+\caption{Złożoność a wyniki wcześniejszych testów.}
+\label{tab:zestawienie}
+\vskip 9pt
+\small
+\begin{tabular}{|p{3.9cm}|c|p{5.6cm}|p{2.6cm}|}
+\hline
+\textbf{Metoda} & \textbf{CC} & \textbf{Wyniki testów} & \textbf{Usterka} \\ \hline
+\texttt{wyplac} & 5 & tablica decyzyjna bez rozbieżności, ale przetrwałe mutanty na granicach limitu & brak \\ \hline
+\texttt{przelew} & 5 & \texttt{KeyError} dla konta docelowego, brak limitu dziennego & tak \\ \hline
+\texttt{przelew\_zewnetrzny} & 5 & P3: brak testów, wszystkie mutanty przetrwały & brak \\ \hline
+\texttt{wyciag\_miesieczny} & 6 & błędne \texttt{saldo\_koncowe} (P1) & tak \\ \hline
+\texttt{historia\_w\_okresie} & 3 & rozbieżność granic dat (P4) & tak \\ \hline
+\end{tabular}
+\end{table}
+
+Wysoka złożoność dobrze wskazała metody trudne w testowaniu (\texttt{wyplac}, \texttt{przelew}), ale pominęła \texttt{historia\_w\_okresie}, której CC wynosi tylko 3, a która łamie specyfikację na granicy przedziału. Metryki są więc wskazówką, gdzie szukać, a nie dowodem.
+
+\subsection{Ręczny przegląd kodu}
+\hspace{0.60cm}Każdy z nas przeczytał plik samodzielnie, a potem porównaliśmy notatki (tab.~\ref{tab:przeglad}). Wszystkie obserwacje potwierdziły się wcześniej w testach.
+
+\begin{table}[!htb]
+\centering
+\caption{Obserwacje z przeglądu kodu.}
+\label{tab:przeglad}
+\vskip 9pt
+\small
+\begin{tabular}{|p{2.6cm}|p{8cm}|p{2.6cm}|}
+\hline
+\textbf{Autor} & \textbf{Obserwacja} & \textbf{Potwierdzenie} \\ \hline
+M. Bernardy & \texttt{historia\_w\_okresie} filtruje \texttt{od < data < do}, więc granice nie są włączone & test z P4 \\ \hline
+J. Hajduk & \texttt{przelew} bierze konto docelowe wprost ze słownika, więc brak konta daje \texttt{KeyError} & P1, P2, P4 \\ \hline
+A. Gargula & f-stringi z \texttt{\{\{numer\}\}} nie podstawiają numeru & \texttt{pylint}, P1 \\ \hline
+M. Bernardy & \texttt{wyciag\_miesieczny} zwraca bieżące saldo, a nie saldo na koniec miesiąca & P1 \\ \hline
+J. Hajduk & limit dzienny liczy przelewy wychodzące, ale sam \texttt{przelew} go nie sprawdza & P1 \\ \hline
+A. Gargula & \texttt{utworz\_konto} przyjmuje ujemne saldo i pustego właściciela & P1, P4 \\ \hline
+zespół & \texttt{przelew\_zewnetrzny} nie ponawia prób, ale tak ma być (procesor jest celowo zawodny) & dokumentacja SUT; nie jest usterką \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Wnioski}
+\hspace{0.60cm}Średnie CC wynosi około 2,8, MI około 32, a tylko \texttt{wyciag\_miesieczny} ma rangę B. Ocena \texttt{pylint} 8,31/10 jest przyzwoita, a zasadne uwagi to f-stringi bez interpolacji, brak docstringów i \texttt{open()} bez \texttt{with}.
+
+Najważniejsze jest porównanie z testami. Usterka w metodzie o niskiej złożoności psuje kontrakt tak samo jak te w metodach o CC = 5, więc narzędzia nie zastępują ani przeglądu kodu, ani testów funkcjonalnych. Wszystkie obserwacje z przeglądu miały potwierdzenie w testach.
+\fussy
