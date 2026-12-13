@@ -29,6 +29,8 @@ Duplikat istniejącego numeru & \texttt{1234567895} & \texttt{ValueError} \\ \hl
 \end{tabular}
 \end{table}
 
+\newpage
+
 \begin{table}[!htb]
 \centering
 \caption{Klasy parametrów \texttt{saldo\_poczatkowe} i \texttt{wlasciciel}.}
@@ -83,8 +85,10 @@ Nieistniejące konto & nowy numer & \texttt{KontoNieIstnieje} \\ \hline
 \end{tabular}
 \end{table}
 
+\newpage
+
 \subsubsection{Tablica decyzyjna dla \texttt{wyplac}}
-\hspace{0.60cm}Zachowanie wypłaty zależy od statusu konta, znaku kwoty, wystarczających środków i limitu dziennego. Tablica~\ref{tab:td_wyplac} odpowiada szkicowi z zajęć nr 4. Znak ,,--'' oznacza, że warunek nie ma znaczenia, bo wcześniejszy już przesądza wynik. Każdy wiersz ma osobny test w \texttt{wywolania\_P4\_test.py}.
+\hspace{0.60cm}Zachowanie wypłaty zależy od statusu konta, znaku kwoty, wystarczających środków i limitu dziennego. Tablica~\ref{tab:td_wyplac} odpowiada szkicowi z zajęć nr 4. Znak ,,-'' oznacza, że warunek nie ma znaczenia, bo wcześniejszy już przesądza wynik. Każdy wiersz ma osobny test w \texttt{wywolania\_P4\_test.py}.
 
 \begin{table}[!htb]
 \centering
@@ -118,7 +122,7 @@ dało 31 testów zebranych i 31 zaliczonych. Razem z testami P2: 54 zaliczone. T
 \label{tab:p4_rozbiez}
 \vskip 9pt
 \small
-\begin{tabular}{|c|p{3.2cm}|p{4cm}|p{4.4cm}|}
+\begin{tabular}{|c|p{3.5cm}|p{4cm}|p{5cm}|}
 \hline
 \textbf{\#} & \textbf{Metoda} & \textbf{Dokumentacja} & \textbf{Faktyczne zachowanie} \\ \hline
 1 & \texttt{historia\_w\_okresie} & przedział dat włącznie z obiema granicami & ostry filtr \texttt{od < data < do}; zapytanie dziś--dziś zawsze puste \\ \hline
@@ -156,6 +160,8 @@ We wszystkich 20 przebiegach saldo końcowe było zgodne z oczekiwanym. Nie był
 
 \subsubsection{Test obciążeniowy}
 \hspace{0.60cm}Porównaliśmy 10\,000 wpłat sekwencyjnie (jeden wątek) oraz równolegle w 10 wątkach. Każdy wariant zmierzyliśmy trzykrotnie, bez pomiaru pokrycia, żeby nie zniekształcać czasu. Przepustowość to liczba operacji podzielona przez czas. Wyniki są w tabeli~\ref{tab:p5_load}.
+
+\newpage
 
 \begin{table}[!htb]
 \centering
