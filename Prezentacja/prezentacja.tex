@@ -6,6 +6,7 @@
 \usepackage{lmodern}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage{adjustbox}
 \usepackage{amsmath}
 
 \usetheme{Madrid}
@@ -166,12 +167,13 @@ Przy $p=0{,}3$: $0{,}3^3 \approx 2{,}7\%$ $\Rightarrow$ skuteczność z $\approx
 Circuit breaker był opcjonalny --- nie robiliśmy.
 \end{frame}
 
-\begin{frame}{Demonstracja retry}
-Na żywo: \texttt{python wywolania\_P8\_test.py}\\
-{\small (z katalogu repozytorium; kontrolowany \texttt{Random}, wynik powtarzalny)}
-\vspace{0.3em}
+\begin{frame}[shrink=5]{Demonstracja retry}
+\vspace{-0.35em}
+{\scriptsize Na żywo: \texttt{python wywolania\_P8\_test.py} \quad (repo, kontrolowany \texttt{Random})}
+\vspace{0.1em}
 \begin{center}
-\includegraphics[width=0.88\textwidth]{p8_image2.png}
+\adjustbox{max width=\linewidth,max height=0.72\textheight,center}
+{\includegraphics{p8_image2.png}}
 \end{center}
 \end{frame}
 
