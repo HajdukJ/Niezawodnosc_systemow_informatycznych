@@ -1,3 +1,153 @@
 \newpage
 \section{Testy strukturalne: pokrycie kodu i testy mutacyjne}
-\hspace{0.60cm}
+\sloppy
+\subsection{Cel i zakres}
+\hspace{0.60cm}Testy z pierwszych zajęć były eksploracyjne, czyli pisane bez planu, na różnych danych. W bloku P2 zrobiliśmy odwrotnie: zaplanowaliśmy testy na podstawie kodu \texttt{zespol\_C.py}, tak żeby świadomie wykonać jak najwięcej instrukcji i gałęzi, a potem sprawdziliśmy, czy te testy w ogóle zauważyłyby drobne błędy w kodzie. Pokrycie odpowiada na pytanie, co zostało wykonane, a testy mutacyjne na pytanie, czy to wykonanie zostało naprawdę sprawdzone asercjami.
+
+\subsection{Pokrycie kodu}
+\subsubsection{Zakres testów}
+\hspace{0.60cm}Zgodnie z zadaniem wybraliśmy trzy metody klasy \texttt{BankSystem}: \texttt{wplac}, \texttt{wyplac} i \texttt{przelew}. Na zajęciach nr 2 napisaliśmy dla nich 21 testów jednostkowych, które obejmują zarówno scenariusze poprawne, jak i wyjątkowe: kwotę zerową i ujemną, brak środków, przekroczenie limitu, konto zablokowane oraz nieistniejące konto. Każdy test ma asercję na wynik albo na zgłoszony wyjątek, żeby wzrost pokrycia oznaczał rzeczywistą weryfikację, a nie samo wywołanie kodu. Podział przedstawia tabela~\ref{tab:testy_p2}.
+
+\begin{table}[!htb]
+\centering
+\caption{Testy jednostkowe w \texttt{wywolania\_P2\_test.py}.}
+\label{tab:testy_p2}
+\vskip 9pt
+\small
+\begin{tabular}{|p{5cm}|c|p{7.6cm}|}
+\hline
+\textbf{Metoda} & \textbf{Testy} & \textbf{Przypadki} \\ \hline
+\texttt{wplac} & 5 & poprawna wpłata, kwota zerowa i ujemna, konto zablokowane, nieistniejące konto \\ \hline
+\texttt{wyplac} & 7 & poprawna wypłata, kwota zerowa i ujemna, brak środków, przekroczony limit, konto zablokowane \\ \hline
+\texttt{przelew} & 9 & poprawny przelew, kwoty niedodatnie, brak środków, limit dzienny i systemowy, konto zablokowane, nieistniejące konto źródłowe i docelowe, przelew na to samo konto \\ \hline
+\textbf{Razem (zajęcia nr 2)} & \textbf{21} & \\ \hline
+\texttt{przelew\_zewnetrzny} & 2 & dodane na zajęciach nr 3 \\ \hline
+\textbf{Razem (stan obecny)} & \textbf{23} & \\ \hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Pomiar i wynik}
+\hspace{0.60cm}Pokrycie mierzymy poleceniem (z pokryciem gałęzi):
+
+\begin{lstlisting}[language={}]
+python -m pytest wywolania_P2_test.py --cov=zespol_C --cov-branch --cov-report=term-missing
+\end{lstlisting}
+
+Wynik dla 21 testów z zajęć nr 2 to komplet zaliczonych testów i pokrycie z tabeli~\ref{tab:pokrycie}. Raport liczy pokrycie dla całego pliku \texttt{zespol\_C.py} (212 instrukcji, 64 gałęzie), a nie tylko dla trzech testowanych metod. Wartość 61\% w raporcie z zajęć to łączny wskaźnik z kolumny \textit{Cover}, w którym instrukcje i gałęzie liczone są razem. Po rozdzieleniu daje to 65\% pokrycia instrukcji i 48\% pokrycia gałęzi.
+
+\begin{table}[!htb]
+\centering
+\caption{Pokrycie \texttt{zespol\_C.py} (cały plik, pomiar \texttt{coverage.py}).}
+\label{tab:pokrycie}
+\vskip 9pt
+\small
+\begin{tabular}{|p{5.2cm}|c|c|}
+\hline
+\textbf{Miara} & \textbf{21 testów} & \textbf{23 testy} \\ \hline
+Instrukcje & 65\% (138/212) & 74\% (157/212) \\ \hline
+Gałęzie & 48\% (31/64) & 58\% (37/64) \\ \hline
+Łącznie (kolumna \textit{Cover}) & 61\% & 70\% \\ \hline
+\end{tabular}
+\end{table}
+
+W raporcie z zajęć nr 2 zapisaliśmy też wynik sprzed uzupełnienia testów: 52\% (łącznie) przy 12 testach, co oznacza wzrost o 9 punktów procentowych. Pokrycie gałęzi jest niższe niż instrukcji, bo część instrukcji wykonuje się tylko jedną stroną warunku. Największy wzrost dało dopisanie testów \texttt{przelew}, który ma najwięcej ścieżek wyjątkowych.
+
+\subsubsection{Fragmenty niepokryte}
+\hspace{0.60cm}Po zajęciach nr 2 niepokryte pozostały głównie metody spoza wybranego zakresu: \texttt{nalicz\_odsetki}, \texttt{historia\_w\_okresie}, \texttt{wyciag\_miesieczny}, \texttt{przelew\_zewnetrzny}, funkcja \texttt{wypisz\_logi}. Pominęliśmy je świadomie, bo zadanie wymagało co najmniej trzech metod. To zarazem powód, dla którego łączny wynik jest zaniżony względem pokrycia samych testowanych metod.
+
+\subsection{Testy mutacyjne}
+\subsubsection{Narzędzie i punkt wyjścia}
+\hspace{0.60cm}Do testów mutacyjnych użyliśmy wtyczki \texttt{pytest-gremlins}. Narzędzie generuje mutanty (kopie kodu z jedną drobną zmianą, np. zamianą \texttt{+} na \texttt{-} albo \texttt{<} na \texttt{>}) i uruchamia na każdym cały zestaw testów. Mutant jest zabity, gdy choć jeden test zawiedzie, a przetrwały, gdy wszystkie nadal przechodzą. Mutation score to stosunek zabitych mutantów do wszystkich. Punktem wyjścia było 21 testów z zajęć nr 2, a polecenie wyglądało tak:
+
+\begin{lstlisting}[language={}]
+python -m pytest --gremlins --gremlin-targets=zespol_C.py wywolania_P2_test.py --gremlin-report=html
+\end{lstlisting}
+
+Narzędzie wygenerowało 79 mutantów pliku \texttt{zespol\_C.py}, w tym 8 arytmetycznych, 15 zmieniających wartość zwracaną, 11 logicznych, 35 porównań i 10 granicznych. Mutowany jest cały plik, nie tylko trzy testowane metody.
+
+\subsubsection{Wynik przed i po uzupełnieniu testów}
+\hspace{0.60cm}Pierwszy przebieg dał 37 zabitych i 42 przetrwałe mutanty, czyli mutation score 47\% (rys.~\ref{fig:mut_przed}). Na rysunku~\ref{fig:mut_przetrwale} widać początek listy najważniejszych przetrwałych mutantów, wypisanej przez narzędzie.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{rysunki/mut_przetrwale.png}
+\caption{Najważniejsze przetrwałe mutanty po pierwszym przebiegu.}
+\label{fig:mut_przetrwale}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{rysunki/mut_raport_przed.png}
+\caption{Raport \texttt{pytest-gremlins} przed uzupełnieniem testów: 37 z 79 mutantów zabitych (47\%).}
+\label{fig:mut_przed}
+\end{figure}
+
+Po dopisaniu dwóch testów wynik wzrósł do 45 zabitych i 34 przetrwałych, czyli do 57\% (rys.~\ref{fig:mut_po}). Tabela~\ref{tab:operatory} pokazuje, które grupy mutantów udało się zabić.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{rysunki/mut_raport_po.png}
+\caption{Raport po uzupełnieniu testów: 45 z 79 mutantów zabitych (57\%).}
+\label{fig:mut_po}
+\end{figure}
+
+\begin{table}[!htb]
+\centering
+\caption{Mutanty przetrwałe.}
+\label{tab:operatory}
+\vskip 9pt
+\small
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Operator} & \textbf{Wszystkie} & \textbf{Przetrwałe przed} & \textbf{Przetrwałe po} \\ \hline
+arytmetyczne & 8 & 5 & 5 \\ \hline
+zwracana wartość & 15 & 7 & 5 \\ \hline
+logiczne & 11 & 6 & 4 \\ \hline
+porównania & 35 & 19 & 15 \\ \hline
+graniczne & 10 & 5 & 5 \\ \hline
+\textbf{Razem} & \textbf{79} & \textbf{42} & \textbf{34} \\ \hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Analiza wybranych przetrwałych mutantów}
+\hspace{0.60cm}Przeanalizowaliśmy pięć przetrwałych mutantów (tab.~\ref{tab:mutanty}). Trzy pierwsze dotyczą dekoratora \texttt{loguj}, który tylko zapisuje wpisy do logu: nie liczy sald, nie zgłasza własnych wyjątków (ponownie zgłasza tylko to, co dostał) i nie wpływa na wynik operacji bankowych. Nawet po takiej zmianie bank działałby tak samo, więc uznaliśmy je za mutanty równoważne i nie pisaliśmy pod nie testów.
+
+\newpage
+
+\begin{table}[!htb]
+\centering
+\caption{Analizowane przetrwałe mutanty (numery linii z \texttt{zespol\_C.py}).}
+\label{tab:mutanty}
+\vskip 9pt
+\small
+\begin{tabular}{|c|p{3.6cm}|p{2.4cm}|p{5cm}|}
+\hline
+\textbf{Linia} & \textbf{Mutacja} & \textbf{Klasyfikacja} & \textbf{Uzasadnienie} \\ \hline
+30 & \texttt{+} $\to$ \texttt{-} (numer wpisu w logu) & równoważny & zmienia tylko numerację wpisów loggera \\ \hline
+32 & \texttt{-} $\to$ \texttt{+} (czas od startu) & równoważny & żaden test nie sprawdza znaczników czasu, a saldo i wyjątki są bez zmian \\ \hline
+47 & \texttt{False} $\to$ \texttt{True} (\texttt{ensure\_ascii} w zapisie logu) & równoważny & zmienia tylko kodowanie znaków w pliku logu \\ \hline
+85 & \texttt{<} $\to$ \texttt{>} (próg awarii procesora) & brakujący test & zmiana logiki zgłaszania \texttt{ProcesorNiedostepny}, brak testów \texttt{przelew\_zewnetrzny} \\ \hline
+87 & \texttt{return} $\to$ \texttt{None} (wynik procesora) & brakujący test & metoda zwracałaby \texttt{None} zamiast słownika, nic tego nie sprawdzało \\ \hline
+\end{tabular}
+\end{table}
+
+Mutanty 4 i 5 są inne. Dotyczą klasy \texttt{ZewnetrznyProcesor}, której używa \texttt{przelew\_zewnetrzny}. Ta metoda nie miała żadnego testu, więc każda zmiana w jej wnętrzu przechodziła niezauważona.
+
+\subsubsection{Dopisane testy}
+\hspace{0.60cm}Dla \texttt{przelew\_zewnetrzny} dopisaliśmy dwa testy. Pierwszy sprawdza, że przy sprawnym procesorze przelew zwraca słownik ze statusem \texttt{zaksiegowano}. Dzięki temu wykrywa mutanta, który zwracał \texttt{None}. Drugi sprawdza, że gdy procesor zawsze zawodzi, zgłaszany jest wyjątek \texttt{ProcesorNiedostepny}. To wykrywa mutanta ze zmienionym znakiem \texttt{<} na \texttt{>}.
+
+Po tych zmianach przetrwały 34 mutanty:
+
+\begin{itemize}
+    \item 5 w loggerze. Nie wpływają na działanie banku.
+    \item 7 w \texttt{wplac}, \texttt{wyplac} i \texttt{przelew}. To zmiany warunków na granicach (np. \texttt{>} na \texttt{>=}). Nasze testy nie sprawdzają dokładnie wartości brzegowych, więc to prawdziwa luka.
+    \item 18 w metodach, których wtedy nie testowaliśmy: \texttt{nalicz\_odsetki}, \texttt{historia\_w\_okresie}, \texttt{wyciag\_miesieczny} i w procesorze płatności.
+    \item 4 w \texttt{\_numer\_poprawny} i \texttt{utworz\_konto}.
+\end{itemize}
+
+Gdyby uznać za równoważne tylko trzy zbadane mutanty z loggera, wynik wyniósłby 45/76, czyli około 59\%.
+
+\subsection{Wnioski}
+\hspace{0.60cm}Pokrycie 61\% (łącznie) sugerowało, że testy są przyzwoite, a mutation score wyniósł 47\%, więc ponad połowa zmian w kodzie nie była wykrywana przez żaden test. Najbardziej widać to na przykładzie \texttt{przelew\_zewnetrzny}: pokrycie tego nie pokazywało, bo metoda była poza zakresem zajęć, a testy mutacyjne od razu ujawniły, że każdy mutant w niej przetrwał. Po dopisaniu dwóch testów pokrycie wzrosło do 70\% (łącznie), a mutation score do 57\%.
+
+Z naszych pomiarów wynika, że pokrycie jest warunkiem koniecznym, ale niewystarczającym: mówi, ile kodu zostało wykonane, a mutation score pokazuje, czy testy to sprawdzają. Obie miary trzeba czytać razem i w odniesieniu do tego samego pliku. Wynik 57\% nie jest jeszcze satysfakcjonujący, bo test mutacyjny obejmuje cały plik, a jego duża część (odsetki, historia, wyciągi) nie ma testów strukturalnych.
