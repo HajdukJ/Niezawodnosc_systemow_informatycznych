@@ -33,6 +33,9 @@ Dla numeru \texttt{1234567895} suma pierwszych dziewięciu cyfr wynosi 45, a $45
 
 Stała \texttt{LIMIT\_DZIENNY\_WYPLAT} wynosi 5000. To maksymalna suma wypłat z jednego konta w ciągu dnia kalendarzowego, liczona łącznie dla wypłat i przelewów wychodzących. Przelew wewnętrzny ma dodatkowo limit systemowy 1\,000\,000.
 
+\subsubsection{Zewnętrzny procesor płatności}
+\hspace{0.60cm}\texttt{ZewnetrznyProcesor} przyjmuje trzy parametry: \texttt{prawdopodobienstwo\_awarii} (domyślnie 0,3), \texttt{opoznienie\_s} (opóźnienie odpowiedzi w sekundach) i \texttt{generator}, czyli opcjonalny obiekt \texttt{random.Random}. Generator z ustalonym ziarnem pozwala w testach kontrolować, które wywołania się powiodą. Metoda \texttt{wyslij\_przelew} w razie awarii zgłasza \texttt{ProcesorNiedostepny}, a przy powodzeniu zwraca słownik ze statusem \texttt{zaksiegowano} i numerem referencyjnym, np. \texttt{REF000001}. Klasę przewidziano do ćwiczenia mechanizmów odporności, takich jak retry czy circuit breaker.
+
 \subsubsection{Metody klasy BankSystem}
 \hspace{0.60cm}Tabela~\ref{tab:api} zestawia metody wraz z zachowaniem opisanym w dokumentacji SUT.
 
@@ -60,6 +63,3 @@ Stała \texttt{LIMIT\_DZIENNY\_WYPLAT} wynosi 5000. To maksymalna suma wypłat z
 \end{table}
 
 Blokadę ma tylko \texttt{przelew}, bo jako jedyna operacja zmienia dwa konta naraz. \texttt{wplac} i \texttt{wyplac} jej nie używają.
-
-\subsubsection{Zewnętrzny procesor płatności}
-\hspace{0.60cm}\texttt{ZewnetrznyProcesor} przyjmuje trzy parametry: \texttt{prawdopodobienstwo\_awarii} (domyślnie 0,3), \texttt{opoznienie\_s} (opóźnienie odpowiedzi w sekundach) i \texttt{generator}, czyli opcjonalny obiekt \texttt{random.Random}. Generator z ustalonym ziarnem pozwala w testach kontrolować, które wywołania się powiodą. Metoda \texttt{wyslij\_przelew} w razie awarii zgłasza \texttt{ProcesorNiedostepny}, a przy powodzeniu zwraca słownik ze statusem \texttt{zaksiegowano} i numerem referencyjnym, np. \texttt{REF000001}. Klasę przewidziano do ćwiczenia mechanizmów odporności, takich jak retry czy circuit breaker.

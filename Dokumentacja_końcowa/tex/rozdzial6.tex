@@ -1,3 +1,69 @@
 \newpage
 \section{Automatyzacja testów: pipeline CI}
-\hspace{0.60cm}
+\subsection{Cel i zakres}
+\hspace{0.60cm}Testy z wcześniejszych bloków są użyteczne tylko wtedy, gdy ktoś je faktycznie uruchomi przed zmianą. Pipeline działa w GitHub Actions i po każdym pushu oraz pull requeście sam odpala testy napisane na blokach P2 i P3, razem z pomiarem pokrycia. Nie dodaje on nowych testów. Pilnuje tylko tego, żeby te, które już mamy, były uruchamiane za każdym razem.
+
+\subsection{Konfiguracja pipeline'u}
+\hspace{0.60cm}Całość opisuje jeden plik, \texttt{.github/workflows/tests.yml}, w repozytorium zespołu. Workflow nazywa się \textit{Tests} i uruchamia się przy zdarzeniach \texttt{push} oraz \texttt{pull\_request}. Składa się z trzech niezależnych jobów:
+
+\begin{enumerate}
+    \item \textbf{P2 - testy strukturalne i mutacyjne}: uruchamia \texttt{wywolania\_P2\_test.py}, czyli 23 testy jednostkowe, na których mierzyliśmy pokrycie instrukcji i gałęzi,
+    \item \textbf{P3 - testy funkcjonalne}: uruchamia \texttt{wywolania\_P4\_test.py} (klasy równoważności i tablice decyzyjne),
+    \item \textbf{P3 - testy niefunkcjonalne}: uruchamia \texttt{wywolania\_P5\_test.py} (obciążenie i współbieżność).
+\end{enumerate}
+
+Nazwy plików z testami wynikają z numerów zajęć, na których powstały, a nazwy jobów z bloków tematycznych P2 i P3 z karty przedmiotu, stąd rozbieżność w numeracji. Pozostałe kroki są we wszystkich jobach takie same i wykonywane w tej kolejności:
+
+\begin{enumerate}
+    \item pobranie kodu z repozytorium (\texttt{actions/checkout@v4}),
+    \item ustawienie środowiska Pythona 3.12 (\texttt{actions/setup-python@v5}),
+    \item instalacja narzędzi: \texttt{pip install pytest pytest-cov coverage},
+    \item uruchomienie \texttt{pytest} z pomiarem pokrycia gałęzi dla modułu \texttt{zespol\_C} (opcje \texttt{-{}-cov} i \texttt{-{}-cov-branch}) oraz listą niepokrytych linii w logu (opcja \texttt{-{}-cov-report=\allowbreak term-missing}),
+    \item zapisanie danych pokrycia jako artefaktu (krok z warunkiem \texttt{if: always()}, więc artefakt powstaje także po nieudanych testach).
+\end{enumerate}
+
+Job niefunkcjonalny działa dodatkowo z flagą \texttt{-s}, żeby w logu były komunikaty wypisywane przez testy obciążeniowe i współbieżności. Poniżej pełna definicja pierwszego joba, pozostałe różnią się tylko nazwą, plikiem z testami i nazwą artefaktu.
+
+\lstinputlisting[firstline=1, lastline=39, caption={Fragment \texttt{tests.yml}: job testów strukturalnych (P2).}, label={lst:ci_p2}]{../.github/workflows/tests.yml}
+
+Żaden krok nie maskuje błędów: gdy test zawodzi, \texttt{pytest} kończy się kodem różnym od zera i job robi się czerwony. Podział na trzy joby od razu pokazuje, który rodzaj testów zawiódł.
+
+\subsection{Weryfikacja działania pipeline'u}
+\hspace{0.60cm}Sprawdziliśmy oba możliwe wyniki. Commit z konfiguracją (\texttt{9dfdedf}, „feat(ci): dodanie pipeline CI P2-P3”) uruchomił pipeline automatycznie i zakończył się wynikiem pozytywnym (rys.~\ref{fig:ci_zielony}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\textwidth]{rysunki/ci_zielony_commit.png}
+\caption{Commit z konfiguracją CI z zielonym znacznikiem.}
+\label{fig:ci_zielony}
+\end{figure}
+
+Następnie w teście \texttt{test\_wplac\_poprawna} (\texttt{wywolania\_P2\_test.py}) wpisaliśmy błędną wartość oczekiwaną: \texttt{Decimal("1201")} zamiast 1200. Po wypchnięciu zmiany (\texttt{a2d024d}) przy commicie pojawił się wynik 2/3. Zawiódł tylko job P2 (po 9 s), a joby P3 przeszły (funkcjonalny w 21 s, niefunkcjonalny w 16 s), co zgadza się z tym, że zmiana dotyczyła wyłącznie testów P2.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{rysunki/ci_joby.png}
+\caption{Wyniki jobów po wypchnięciu błędnej asercji.}
+\label{fig:ci_joby}
+\end{figure}
+
+Log nieudanego joba (rys.~\ref{fig:ci_log}) podaje nazwę testu, \texttt{AssertionError}, porównywane wartości (\texttt{Decimal('1200')} kontra \texttt{Decimal('1201')}), podsumowanie „1 failed, 22 passed” oraz kod wyjścia 1. To potwierdza, że błąd testu dociera do pipeline'u i nie jest po drodze połykany.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{rysunki/ci_log_bledu.png}
+\caption{Fragment logu nieudanego joba.}
+\label{fig:ci_log}
+\end{figure}
+
+Po sprawdzeniu przywróciliśmy wartość 1200 i pipeline wrócił do zielonego stanu. To samo można odtworzyć lokalnie poleceniem z jobu P2: \texttt{python -m pytest -v -{}-cov=zespol\_C -{}-cov-branch wywolania\_P2\_test.py}.
+
+\subsection{Ograniczenia}
+\begin{itemize}
+    \item Job P2 uruchamia tylko testy jednostkowe, na których liczono mutanty. Samo narzędzie mutacyjne uruchamiamy lokalnie.
+    \item Pokrycie jest raportowane, ale bez progu (\texttt{-{}-cov-fail-under}), więc jego spadek nie czerwieni pipeline'u.
+\end{itemize}
+
+\subsection{Wnioski}
+\hspace{0.60cm}Automatyzacja sprawia, że nie trzeba pamiętać o uruchamianiu testów, a błąd jest od razu przypisany do konkretnego commitu i widać, w którym bloku testów wystąpił. Czerwony pipeline trzeba naprawiać od razu, bo z czasem coraz trudniej wskazać winną zmianę. Samo istnienie pipeline'u też nic nie gwarantuje: dopiero celowo zepsuty test pokazał, że błędy nie są pomijane. Pipeline, który zawsze jest zielony, byłby gorszy niż jego brak.
+\fussy
